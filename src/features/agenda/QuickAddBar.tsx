@@ -68,16 +68,18 @@ export function QuickAddBar({
 
     setIsSubmitting(true);
     try {
-      await onAdd({
+      const created = await onAdd({
         date,
         type,
         title: trimmed,
         time: normalizeTimeInput(time),
         showInCalendar,
       });
-      setTitle("");
-      setTime("");
-      setShowInCalendar(getDefaultShowInCalendar(type));
+      if (created !== null && created !== false) {
+        setTitle("");
+        setTime("");
+        setShowInCalendar(getDefaultShowInCalendar(type));
+      }
     } finally {
       setIsSubmitting(false);
     }

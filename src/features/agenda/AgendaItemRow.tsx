@@ -31,7 +31,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { AgendaItem, AgendaItemType, TipTapDocument } from "@/core/storage";
+import {
+  registerBeforeCloseFlusher,
+  type AgendaDayDocument,
+  type AgendaItem,
+  type AgendaItemType,
+  type TipTapDocument,
+} from "@/core/storage";
 import {
   editorHistoryStore,
   getAgendaHistoryKey,
@@ -58,7 +64,7 @@ interface AgendaItemRowProps {
     date: string,
     itemId: string,
     patch: UpdateAgendaItemPatch,
-  ) => Promise<unknown>;
+  ) => Promise<AgendaDayDocument | null>;
   onDeleteItem: (date: string, itemId: string) => Promise<void>;
 }
 
@@ -75,9 +81,9 @@ export function AgendaItemRow({
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [timeDraft, setTimeDraft] = useState(item.time ?? "");
   const [editorRevision, setEditorRevision] = useState(0);
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
-    "idle",
-  );
+  const [saveStatus, setSaveStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [timePopoverOpen, setTimePopoverOpen] = useState(false);
@@ -89,6 +95,15 @@ export function AgendaItemRow({
   const lastUpdatedAtRef = useRef(item.updatedAt);
   const lastExternalSyncRef = useRef(externalSyncVersion);
   const isDeletingRef = useRef(false);
+  const saveSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (pendingTitleRef.current === null) {
@@ -115,7 +130,50 @@ export function AgendaItemRow({
     }
   }, [externalSyncVersion, item.date, item.id, item.updatedAt]);
 
-  const flushPendingEdits = useCallback(() => {
+  const commitItemPatch = useCallback(
+    async (patch: UpdateAgendaItemPatch): Promise<boolean> => {
+      if (isDeletingRef.current) {
+        return false;
+      }
+      const seq = ++saveSeqRef.current;
+      if (isMountedRef.current) {
+        setSaveStatus("saving");
+      }
+      const updated = await onUpdateItem(item.date, item.id, patch);
+      if (!updated) {
+        if (patch.title !== undefined && pendingTitleRef.current === null) {
+          pendingTitleRef.current = patch.title;
+        }
+        if (
+          patch.contentJson !== undefined &&
+          pendingContentRef.current === null
+        ) {
+          pendingContentRef.current = patch.contentJson;
+        }
+        if (isMountedRef.current) {
+          setSaveStatus("error");
+        }
+        return false;
+      }
+
+      const savedItem = updated.items.find((entry) => entry.id === item.id);
+      if (savedItem) {
+        lastUpdatedAtRef.current = savedItem.updatedAt;
+      }
+      if (
+        isMountedRef.current &&
+        saveSeqRef.current === seq &&
+        pendingTitleRef.current === null &&
+        pendingContentRef.current === null
+      ) {
+        setSaveStatus("saved");
+      }
+      return true;
+    },
+    [item.date, item.id, onUpdateItem],
+  );
+
+  const flushPendingEdits = useCallback(async () => {
     if (isDeletingRef.current) {
       return;
     }
@@ -144,24 +202,25 @@ export function AgendaItemRow({
     }
 
     if (hasPatch) {
-      setSaveStatus("saving");
-      void onUpdateItem(item.date, item.id, patch).then(() => {
-        setSaveStatus("saved");
-      });
+      await commitItemPatch(patch);
     }
-  }, [item.date, item.id, onUpdateItem]);
+  }, [commitItemPatch]);
 
   useEffect(() => {
     if (!isExpanded) {
-      flushPendingEdits();
+      void flushPendingEdits();
     }
   }, [flushPendingEdits, isExpanded]);
 
   useEffect(() => {
-    const unregister = registerBeforeLinkNavigateFlusher(flushPendingEdits);
+    const unregisterLink = registerBeforeLinkNavigateFlusher(() => {
+      void flushPendingEdits();
+    });
+    const unregisterClose = registerBeforeCloseFlusher(flushPendingEdits);
     return () => {
-      unregister();
-      flushPendingEdits();
+      unregisterLink();
+      unregisterClose();
+      void flushPendingEdits();
     };
   }, [flushPendingEdits]);
 
@@ -178,9 +237,7 @@ export function AgendaItemRow({
       const toSave = pendingTitleRef.current;
       pendingTitleRef.current = null;
       if (toSave !== null && !isDeletingRef.current) {
-        void onUpdateItem(item.date, item.id, { title: toSave }).then(() => {
-          setSaveStatus("saved");
-        });
+        void commitItemPatch({ title: toSave });
       }
     }, 350);
   };
@@ -198,25 +255,18 @@ export function AgendaItemRow({
         const toSave = pendingContentRef.current;
         pendingContentRef.current = null;
         if (toSave !== null && !isDeletingRef.current) {
-          void onUpdateItem(item.date, item.id, { contentJson: toSave }).then(
-            () => {
-              setSaveStatus("saved");
-            },
-          );
+          void commitItemPatch({ contentJson: toSave });
         }
       }, 350);
     },
-    [item.date, item.id, onUpdateItem],
+    [commitItemPatch],
   );
 
   const handleTimeChange = (raw: string) => {
     setTimeDraft(raw);
     const normalized = normalizeTimeInput(raw);
     if (raw === "" || normalized !== null) {
-      setSaveStatus("saving");
-      void onUpdateItem(item.date, item.id, { time: normalized }).then(() => {
-        setSaveStatus("saved");
-      });
+      void commitItemPatch({ time: normalized });
     }
   };
 
@@ -225,10 +275,7 @@ export function AgendaItemRow({
     if (nextType === item.type) {
       return;
     }
-    setSaveStatus("saving");
-    void onUpdateItem(item.date, item.id, { type: nextType }).then(() => {
-      setSaveStatus("saved");
-    });
+    void commitItemPatch({ type: nextType });
   };
 
   const handleConfirmDelete = () => {
@@ -599,8 +646,19 @@ export function AgendaItemRow({
             </div>
 
             {saveStatus !== "idle" && (
-              <span className="font-mono text-[11px] text-subtle-foreground">
-                {saveStatus === "saving" ? "Kaydediliyor..." : "Kaydedildi"}
+              <span
+                className={cn(
+                  "font-mono text-[11px]",
+                  saveStatus === "error"
+                    ? "text-destructive"
+                    : "text-subtle-foreground",
+                )}
+              >
+                {saveStatus === "error"
+                  ? "Kaydedilemedi"
+                  : saveStatus === "saving"
+                    ? "Kaydediliyor..."
+                    : "Kaydedildi"}
               </span>
             )}
           </div>

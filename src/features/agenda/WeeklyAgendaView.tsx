@@ -44,6 +44,7 @@ export function WeeklyAgendaView({
   const todayKey = getTodayDateKey();
   const [addingDate, setAddingDate] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const hiddenWeekCount = useMemo(() => {
     let count = 0;
@@ -61,17 +62,24 @@ export function WeeklyAgendaView({
   const handleQuickAddSubmit = async (e: FormEvent, date: string) => {
     e.preventDefault();
     const trimmed = quickTitle.trim();
-    if (!trimmed) {
+    if (!trimmed || isSubmitting) {
       return;
     }
-    await onCreateItem({
-      date,
-      type: "task",
-      title: trimmed,
-      showInCalendar: true,
-    });
-    setQuickTitle("");
-    setAddingDate(null);
+    setIsSubmitting(true);
+    try {
+      const created = await onCreateItem({
+        date,
+        type: "task",
+        title: trimmed,
+        showInCalendar: true,
+      });
+      if (created !== null) {
+        setQuickTitle("");
+        setAddingDate(null);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

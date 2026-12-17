@@ -38,12 +38,14 @@ import {
 } from "@/components/ui/tooltip";
 import {
   ExternalModificationError,
+  registerBeforeCloseFlusher,
   useWorkspace,
   type CrossLinkRef,
   type MindMapDocument,
   type MindMapEdgeLineStyle,
   type MindMapEdgeVariant,
 } from "@/core/storage";
+import { registerBeforeLinkNavigateFlusher } from "@/features/links";
 import { EdgeInspectorPanel } from "./EdgeInspectorPanel";
 import { cn } from "@/lib/utils";
 import { applyDagreLayout } from "./layoutUtils";
@@ -108,8 +110,12 @@ export function MindMapCanvas({
   onRenameMap,
   onBackToList,
 }: MindMapCanvasProps) {
-  const { storage, workspacePath, syncVersion, reportExternalFileRefresh } =
-    useWorkspace();
+  const {
+    storage,
+    workspacePath,
+    focusCheckVersion,
+    reportExternalFileRefresh,
+  } = useWorkspace();
   const {
     canUndo,
     canRedo,
@@ -131,9 +137,10 @@ export function MindMapCanvas({
   const isLoadedRef = useRef(false);
   isLoadedRef.current = isLoaded;
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
-    "idle",
-  );
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [activeStripTool, setActiveStripTool] = useState<
     "add" | "LR" | "TB" | null
@@ -154,12 +161,13 @@ export function MindMapCanvas({
   const viewportRef = useRef<Viewport>({ x: 0, y: 0, zoom: 1 });
   const debounceTimerRef = useRef<number | null>(null);
   const pendingSaveRef = useRef<boolean>(false);
+  const saveSeqRef = useRef(0);
   const inflightSaveRef = useRef<Promise<unknown> | null>(null);
   const loadedMtimeRef = useRef<number | null>(null);
   const loadedUpdatedAtRef = useRef<string | null>(null);
   const externalConflictRef = useRef(externalConflict);
   externalConflictRef.current = externalConflict;
-  const lastHandledSyncVersionRef = useRef(syncVersion);
+  const lastHandledSyncVersionRef = useRef(focusCheckVersion);
   const suppressViewportSaveUntilRef = useRef(0);
   const editingNodeIdRef = useRef<string | null>(null);
   const editingListenersRef = useRef(new Set<() => void>());
@@ -202,7 +210,9 @@ export function MindMapCanvas({
       return;
     }
     pendingSaveRef.current = false;
+    const seq = saveSeqRef.current;
     setSaveState("saving");
+    setSaveError(null);
     try {
       const savePromise = storage.saveMindMapState(
         mindMapId,
@@ -220,7 +230,9 @@ export function MindMapCanvas({
         const mapPath = await storage.getMindMapPath(mindMapId);
         loadedMtimeRef.current = storage.getLastKnownFileMtime(mapPath);
       }
-      setSaveState("saved");
+      if (saveSeqRef.current === seq && !pendingSaveRef.current) {
+        setSaveState("saved");
+      }
     } catch (err) {
       if (err instanceof ExternalModificationError) {
         // File changed on disk after it was loaded: never overwrite, show conflict.
@@ -241,12 +253,20 @@ export function MindMapCanvas({
         setExternalConflict(conflict);
         return;
       }
-      setSaveState("idle");
+      pendingSaveRef.current = true;
+      setSaveState("error");
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : "Zihin haritası kaydedilemedi.",
+      );
     }
   }, [mindMapId, storage]);
 
   const scheduleSave = useCallback(() => {
     pendingSaveRef.current = true;
+    saveSeqRef.current += 1;
+    setSaveError(null);
     if (externalConflictRef.current !== null) {
       // Conflict banner is active: keep the edit pending but never auto-save.
       return;
@@ -266,6 +286,7 @@ export function MindMapCanvas({
     let cancelled = false;
     setIsLoaded(false);
     setLoadError(null);
+    setSaveError(null);
     setSelectedEdgeId(null);
     setEditingNodeId(null);
     pendingSaveRef.current = false;
@@ -325,10 +346,13 @@ export function MindMapCanvas({
 
   // External sync guard: check active mind map on focus / manual refresh
   useEffect(() => {
-    if (syncVersion === 0 || syncVersion === lastHandledSyncVersionRef.current) {
+    if (
+      focusCheckVersion === 0 ||
+      focusCheckVersion === lastHandledSyncVersionRef.current
+    ) {
       return;
     }
-    lastHandledSyncVersionRef.current = syncVersion;
+    lastHandledSyncVersionRef.current = focusCheckVersion;
     if (!isLoaded) {
       return;
     }
@@ -345,7 +369,7 @@ export function MindMapCanvas({
           return;
         }
 
-        if (!pendingSaveRef.current) {
+        if (!pendingSaveRef.current && externalConflictRef.current === null) {
           if (res.deleted) {
             setLoadError("Bu zihin haritası diskte harici olarak silindi.");
             reportExternalFileRefresh("Harici değişiklik algılandı");
@@ -377,7 +401,6 @@ export function MindMapCanvas({
           window.clearTimeout(debounceTimerRef.current);
           debounceTimerRef.current = null;
         }
-        pendingSaveRef.current = false;
         setSaveState("idle");
         setExternalConflict({
           doc: res.doc,
@@ -394,41 +417,31 @@ export function MindMapCanvas({
     };
   }, [
     clearHistory,
+    focusCheckVersion,
     isLoaded,
     mindMapId,
     reportExternalFileRefresh,
     storage,
-    syncVersion,
   ]);
 
-  // Flush pending save before the desktop window closes (Tauri), then let it close.
+  // Flush pending save before desktop window close or cross-link navigation.
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    let disposed = false;
-    void (async () => {
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const off = await getCurrentWindow().onCloseRequested(async () => {
-          if (externalConflictRef.current !== null) {
-            return;
-          }
-          await flushSave();
-          if (inflightSaveRef.current) {
-            await inflightSaveRef.current.catch(() => undefined);
-          }
-        });
-        if (disposed) {
-          off();
-        } else {
-          unlisten = off;
-        }
-      } catch {
-        // Not running inside Tauri (e.g. plain browser dev): nothing to hook.
+    const flushForCloseOrNav = async () => {
+      if (externalConflictRef.current !== null) {
+        return;
       }
-    })();
+      await flushSave();
+      if (inflightSaveRef.current) {
+        await inflightSaveRef.current.catch(() => undefined);
+      }
+    };
+    const unregisterClose = registerBeforeCloseFlusher(flushForCloseOrNav);
+    const unregisterLink = registerBeforeLinkNavigateFlusher(() => {
+      void flushForCloseOrNav();
+    });
     return () => {
-      disposed = true;
-      unlisten?.();
+      unregisterClose();
+      unregisterLink();
     };
   }, [flushSave]);
 
@@ -1062,8 +1075,24 @@ export function MindMapCanvas({
           <span aria-hidden="true" className="text-subtle-foreground">
             ·
           </span>
-          <span aria-live="polite" className="font-mono text-[11px] text-subtle-foreground">
-            {saveState === "saving" ? "Kaydediliyor..." : "Kaydedildi"}
+          <span
+            aria-live="polite"
+            className={cn(
+              "font-mono text-[11px]",
+              externalConflict !== null
+                ? "text-[var(--editor-text-amber)]"
+                : saveState === "error"
+                  ? "text-destructive"
+                  : "text-subtle-foreground",
+            )}
+          >
+            {externalConflict !== null
+              ? "Çakışma"
+              : saveState === "error"
+                ? "Kaydedilemedi"
+                : saveState === "saving"
+                  ? "Kaydediliyor..."
+                  : "Kaydedildi"}
           </span>
         </div>
       </BentoTopBarBeforeRefresh>
@@ -1320,6 +1349,44 @@ export function MindMapCanvas({
                 }}
               >
                 Yerel Değişikliği Kaydet
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Save Error Banner */}
+        {saveError && !externalConflict && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-bento-border bg-bento-panel px-4 py-2 text-xs"
+          >
+            <div className="flex min-w-0 items-center gap-2 text-destructive">
+              <AlertCircle
+                className="h-4 w-4 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span className="truncate">{saveError}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  pendingSaveRef.current = true;
+                  void flushSave();
+                }}
+              >
+                Tekrar Dene
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setSaveError(null)}
+              >
+                Kapat
               </Button>
             </div>
           </div>

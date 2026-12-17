@@ -455,10 +455,25 @@ export class StorageService {
   /** mtime of the last write performed by this app per file (not by external tools). */
   private ownWriteMtimes = new Map<string, number>();
   private agendaRevision = 0;
+  private noteRevisions = new Map<string, number>();
+  private mindMapRevisions = new Map<string, number>();
+  private agendaDateRevisions = new Map<string, number>();
   private listeners = new Set<() => void>();
 
   getAgendaRevision(): number {
     return this.agendaRevision;
+  }
+
+  getNoteRevision(id: string): number {
+    return this.noteRevisions.get(id) ?? 0;
+  }
+
+  getMindMapRevision(id: string): number {
+    return this.mindMapRevisions.get(id) ?? 0;
+  }
+
+  getAgendaDateRevision(date: string): number {
+    return this.agendaDateRevisions.get(date) ?? 0;
   }
 
   isDesktopRuntime(): boolean {
@@ -647,18 +662,18 @@ export class StorageService {
       const serialized = `${JSON.stringify(data, null, 2)}\n`;
       const tempPath = `${filePath}.${generateUuid().slice(0, 8)}.tmp`;
 
-      await writeTextFile(tempPath, serialized);
       try {
-        await rename(tempPath, filePath);
-      } catch {
-        // Retry once after a brief delay for transient Windows file/sync locks
-        await delay(60);
+        await writeTextFile(tempPath, serialized);
         try {
           await rename(tempPath, filePath);
-        } catch (retryErr) {
-          await remove(tempPath).catch(() => undefined);
-          throw retryErr;
+        } catch {
+          // Retry once after a brief delay for transient Windows file/sync locks
+          await delay(60);
+          await rename(tempPath, filePath);
         }
+      } catch (err) {
+        await remove(tempPath).catch(() => undefined);
+        throw err;
       }
 
       const mtime = await this.getFileMtimeMs(filePath);
@@ -777,6 +792,10 @@ export class StorageService {
     this.workspacePath = root;
     this.metadata = metadata;
     this.indexMap = new Map(Object.entries(metadata.index));
+    this.agendaRevision = 0;
+    this.noteRevisions.clear();
+    this.mindMapRevisions.clear();
+    this.agendaDateRevisions.clear();
 
     saveLocalSettings({ workspacePath: root });
     this.emitChange();
@@ -789,6 +808,10 @@ export class StorageService {
     this.indexMap.clear();
     this.fileMtimes.clear();
     this.ownWriteMtimes.clear();
+    this.agendaRevision = 0;
+    this.noteRevisions.clear();
+    this.mindMapRevisions.clear();
+    this.agendaDateRevisions.clear();
     if (clearSetting) {
       saveLocalSettings({ workspacePath: null });
     }
@@ -974,7 +997,10 @@ export class StorageService {
   async upsertIndexEntry(entry: UuidIndexEntry): Promise<void> {
     assertValidEntityId(entry.id);
     await this.runMeta((draft) => {
-      draft.index[entry.id] = entry;
+      draft.index[entry.id] = {
+        ...entry,
+        tagIds: entry.tagIds.filter((id) => Boolean(draft.tags[id])),
+      };
     });
   }
 
@@ -1183,9 +1209,10 @@ export class StorageService {
         folderId,
       );
       if (folderIds.length === 0) {
-        return { folderIds, noteIds };
+        return { folderIds, noteIds, detachedMindMapIds: [] as string[] };
       }
       const folderIdSet = new Set(folderIds);
+      const detachedMindMapIds: string[] = [];
 
       for (const noteId of noteIds) {
         assertValidEntityId(noteId);
@@ -1204,6 +1231,9 @@ export class StorageService {
             parentId: null,
             updatedAt: new Date().toISOString(),
           };
+          if (entry.type === "mindmap") {
+            detachedMindMapIds.push(entry.id);
+          }
         }
       }
 
@@ -1211,12 +1241,27 @@ export class StorageService {
         delete draft.folders[id];
         delete draft.index[id];
       }
-      return { folderIds, noteIds };
+      return { folderIds, noteIds, detachedMindMapIds };
     });
 
     for (const noteId of impact.noteIds) {
-      const notePath = await join(root, "notes", `${noteId}.json`);
-      await this.deleteFileIfExists(notePath).catch(() => undefined);
+      await this.runNoteMutation(noteId, async () => {
+        const notePath = await join(root, "notes", `${noteId}.json`);
+        await this.deleteFileIfExists(notePath);
+      }).catch(() => undefined);
+    }
+
+    for (const mapId of impact.detachedMindMapIds) {
+      await this.runMindMapMutation(mapId, async () => {
+        const doc = await this.readMindMap(mapId);
+        if (doc && doc.parentId !== null) {
+          await this.writeMindMapFileOnly({
+            ...doc,
+            parentId: null,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }).catch(() => undefined);
     }
 
     return {
@@ -1234,9 +1279,11 @@ export class StorageService {
 
   async deleteTag(tagId: string): Promise<void> {
     assertValidEntityId(tagId);
-    const { root } = this.requireWorkspace();
+    this.requireWorkspace();
 
-    await this.runMeta(async (draft) => {
+    // Lock ordering: entity queues (noteQueues/mindMapQueues) are ALWAYS outer,
+    // metaQueue is ALWAYS inner. Collect affected IDs in runMeta, then mutate files.
+    const { affectedNoteIds, affectedMindMapIds } = await this.runMeta((draft) => {
       const now = new Date().toISOString();
       delete draft.tags[tagId];
 
@@ -1250,31 +1297,55 @@ export class StorageService {
         }
       }
 
-      const affectedNoteIds: string[] = [];
+      const noteIds: string[] = [];
+      const mindMapIds: string[] = [];
       for (const entry of Object.values(draft.index)) {
-        if (entry.type === "note" && entry.tagIds.includes(tagId)) {
+        if (
+          (entry.type === "note" || entry.type === "mindmap") &&
+          entry.tagIds.includes(tagId)
+        ) {
           draft.index[entry.id] = {
             ...entry,
             tagIds: entry.tagIds.filter((id) => id !== tagId),
             updatedAt: now,
           };
-          affectedNoteIds.push(entry.id);
+          if (entry.type === "note") {
+            noteIds.push(entry.id);
+          } else {
+            mindMapIds.push(entry.id);
+          }
         }
       }
 
-      for (const noteId of affectedNoteIds) {
-        assertValidEntityId(noteId);
-        const notePath = await join(root, "notes", `${noteId}.json`);
-        const note = await this.readJsonAtomic<NoteDocument>(notePath);
+      return { affectedNoteIds: noteIds, affectedMindMapIds: mindMapIds };
+    });
+
+    const now = new Date().toISOString();
+    for (const noteId of affectedNoteIds) {
+      await this.runNoteMutation(noteId, async () => {
+        const note = await this.readNote(noteId);
         if (note && note.tagIds.includes(tagId)) {
-          await this.writeJsonAtomic(notePath, {
+          await this.writeNoteFileOnly({
             ...note,
             tagIds: note.tagIds.filter((id) => id !== tagId),
             updatedAt: now,
           });
         }
-      }
-    });
+      }).catch(() => undefined);
+    }
+
+    for (const mapId of affectedMindMapIds) {
+      await this.runMindMapMutation(mapId, async () => {
+        const mindMap = await this.readMindMap(mapId);
+        if (mindMap && mindMap.tagIds.includes(tagId)) {
+          await this.writeMindMapFileOnly({
+            ...mindMap,
+            tagIds: mindMap.tagIds.filter((id) => id !== tagId),
+            updatedAt: now,
+          });
+        }
+      }).catch(() => undefined);
+    }
   }
 
   async readNote(id: string): Promise<NoteDocument | null> {
@@ -1365,11 +1436,16 @@ export class StorageService {
     };
   }
 
-  async writeNote(note: NoteDocument): Promise<void> {
+  private async writeNoteFileOnly(note: NoteDocument): Promise<void> {
     assertValidEntityId(note.id);
     const { root } = this.requireWorkspace();
     const notePath = await join(root, "notes", `${note.id}.json`);
     await this.writeJsonAtomic(notePath, note);
+    this.noteRevisions.set(note.id, (this.noteRevisions.get(note.id) ?? 0) + 1);
+  }
+
+  async writeNote(note: NoteDocument): Promise<void> {
+    await this.writeNoteFileOnly(note);
     await this.upsertIndexEntry({
       id: note.id,
       type: "note",
@@ -1382,10 +1458,12 @@ export class StorageService {
 
   async deleteNote(id: string): Promise<void> {
     assertValidEntityId(id);
-    const { root } = this.requireWorkspace();
-    const notePath = await join(root, "notes", `${id}.json`);
-    await this.deleteFileIfExists(notePath);
-    await this.removeIndexEntry(id);
+    return this.runNoteMutation(id, async () => {
+      const { root } = this.requireWorkspace();
+      await this.removeIndexEntry(id);
+      const notePath = await join(root, "notes", `${id}.json`);
+      await this.deleteFileIfExists(notePath);
+    });
   }
 
   async createNote(
@@ -1525,7 +1603,7 @@ export class StorageService {
         updatedAt: now,
       };
 
-      await this.writeNote(updated);
+      await this.writeNoteFileOnly(updated);
       return updated;
     });
   }
@@ -1547,6 +1625,10 @@ export class StorageService {
     const dayPath = await join(root, "agenda", `${doc.date}.json`);
     await this.writeJsonAtomic(dayPath, doc);
     this.agendaRevision += 1;
+    this.agendaDateRevisions.set(
+      doc.date,
+      (this.agendaDateRevisions.get(doc.date) ?? 0) + 1,
+    );
   }
 
   async deleteAgendaDay(date: string): Promise<void> {
@@ -1555,6 +1637,10 @@ export class StorageService {
     const dayPath = await join(root, "agenda", `${date}.json`);
     await this.deleteFileIfExists(dayPath);
     this.agendaRevision += 1;
+    this.agendaDateRevisions.set(
+      date,
+      (this.agendaDateRevisions.get(date) ?? 0) + 1,
+    );
   }
 
   async listAgendaDates(): Promise<string[]> {
@@ -1617,7 +1703,7 @@ export class StorageService {
       targetDates = uniqueDates;
     }
 
-    const loaded = await Promise.all(
+    const settled = await Promise.allSettled(
       targetDates.map(async (date) => {
         const doc = await this.readAgendaDay(date);
         return doc ? ([date, doc] as const) : null;
@@ -1625,9 +1711,9 @@ export class StorageService {
     );
 
     const result: Record<string, AgendaDayDocument> = {};
-    for (const entry of loaded) {
-      if (entry && entry[1].items.length > 0) {
-        result[entry[0]] = entry[1];
+    for (const outcome of settled) {
+      if (outcome.status === "fulfilled" && outcome.value && outcome.value[1].items.length > 0) {
+        result[outcome.value[0]] = outcome.value[1];
       }
     }
     return result;
@@ -1693,7 +1779,12 @@ export class StorageService {
         continue;
       }
 
-      const doc = await this.readAgendaDay(date);
+      let doc: AgendaDayDocument | null = null;
+      try {
+        doc = await this.readAgendaDay(date);
+      } catch {
+        continue;
+      }
       const afterMtime = this.getLastKnownFileMtime(dayPath) ?? diskMtime;
       const changed =
         (prevMtime !== null &&
@@ -2010,11 +2101,19 @@ export class StorageService {
     };
   }
 
-  async writeMindMap(mindMap: MindMapDocument): Promise<void> {
+  private async writeMindMapFileOnly(mindMap: MindMapDocument): Promise<void> {
     assertValidEntityId(mindMap.id);
     const { root } = this.requireWorkspace();
     const mapPath = await join(root, "mindmaps", `${mindMap.id}.json`);
     await this.writeJsonAtomic(mapPath, mindMap);
+    this.mindMapRevisions.set(
+      mindMap.id,
+      (this.mindMapRevisions.get(mindMap.id) ?? 0) + 1,
+    );
+  }
+
+  async writeMindMap(mindMap: MindMapDocument): Promise<void> {
+    await this.writeMindMapFileOnly(mindMap);
     await this.upsertIndexEntry({
       id: mindMap.id,
       type: "mindmap",
@@ -2145,7 +2244,7 @@ export class StorageService {
         updatedAt: now,
       };
 
-      await this.writeMindMap(updated);
+      await this.writeMindMapFileOnly(updated);
       return updated;
     });
   }
@@ -2154,9 +2253,9 @@ export class StorageService {
     assertValidEntityId(id);
     return this.runMindMapMutation(id, async () => {
       const { root } = this.requireWorkspace();
+      await this.removeIndexEntry(id);
       const mapPath = await join(root, "mindmaps", `${id}.json`);
       await this.deleteFileIfExists(mapPath);
-      await this.removeIndexEntry(id);
     });
   }
 }

@@ -124,9 +124,7 @@ export function insertWorkspaceLinkAtRange(
   const to = Math.max(from, Math.min(range.to, docSize));
 
   const selectedText = fallbackSelectedText.trim();
-  const label =
-    selectedText ||
-    (target.targetType === "agenda" ? target.targetId : target.title);
+  const label = selectedText;
 
   const nextChar =
     to < docSize ? editor.state.doc.textBetween(to, to + 1, "") : "";

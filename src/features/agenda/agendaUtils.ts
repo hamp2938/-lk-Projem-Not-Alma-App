@@ -4,6 +4,7 @@ import type {
   AgendaViewMode,
   TipTapDocument,
   TipTapNode,
+  WorkspaceMetadataFile,
 } from "@/core/storage";
 
 export type { AgendaViewMode };
@@ -73,15 +74,38 @@ export function sortAgendaItems(items: AgendaItem[]): AgendaItem[] {
   });
 }
 
-function collectTextFromNode(node: TipTapNode, parts: string[]): void {
+function resolveNodeLinkText(
+  node: TipTapNode,
+  metadata?: WorkspaceMetadataFile | null,
+): string {
+  const label =
+    typeof node.attrs?.label === "string" ? node.attrs.label.trim() : "";
+  if (label) {
+    return label;
+  }
+  const targetType =
+    typeof node.attrs?.targetType === "string" ? node.attrs.targetType : "";
+  const targetId =
+    typeof node.attrs?.targetId === "string" ? node.attrs.targetId.trim() : "";
+
+  if (metadata && targetId) {
+    if (targetType === "folder") {
+      return metadata.folders[targetId]?.title || targetId;
+    }
+    if (targetType === "note" || targetType === "mindmap") {
+      return metadata.index[targetId]?.title || targetId;
+    }
+  }
+  return targetId;
+}
+
+function collectTextFromNode(
+  node: TipTapNode,
+  parts: string[],
+  metadata?: WorkspaceMetadataFile | null,
+): void {
   if (node.type === "workspaceLink") {
-    const label =
-      typeof node.attrs?.label === "string" ? node.attrs.label.trim() : "";
-    const targetId =
-      typeof node.attrs?.targetId === "string"
-        ? node.attrs.targetId.trim()
-        : "";
-    const text = label || targetId;
+    const text = resolveNodeLinkText(node, metadata);
     if (text) {
       parts.push(text);
     }
@@ -91,7 +115,7 @@ function collectTextFromNode(node: TipTapNode, parts: string[]): void {
   }
   if (Array.isArray(node.content)) {
     for (const child of node.content) {
-      collectTextFromNode(child, parts);
+      collectTextFromNode(child, parts, metadata);
       if (child.type === "paragraph" || child.type === "listItem") {
         parts.push(" ");
       }
@@ -101,13 +125,14 @@ function collectTextFromNode(node: TipTapNode, parts: string[]): void {
 
 export function extractTipTapPlainText(
   doc: TipTapDocument | null | undefined,
+  metadata?: WorkspaceMetadataFile | null,
 ): string {
   if (!doc || !Array.isArray(doc.content)) {
     return "";
   }
   const parts: string[] = [];
   for (const node of doc.content) {
-    collectTextFromNode(node, parts);
+    collectTextFromNode(node, parts, metadata);
     parts.push(" ");
   }
   return parts.join("").replace(/\s+/g, " ").trim();

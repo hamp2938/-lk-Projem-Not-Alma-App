@@ -15,9 +15,11 @@ import { flushBeforeLinkNavigate } from "@/features/links/editorHistoryStore";
 import { cn } from "@/lib/utils";
 import {
   findTurkishMatchRange,
+  parseSearchQuery,
   workspaceSearchIndex,
   type SearchModuleGroup,
   type SearchResultItem,
+  type SearchResultsBundle,
 } from "./searchIndex";
 
 interface GlobalSearchBarProps {
@@ -262,6 +264,9 @@ export function GlobalSearchBar({
         !event.shiftKey &&
         (event.key.toLowerCase() === "k" || event.code === "KeyK")
       ) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         setIsOpen(true);
@@ -470,8 +475,17 @@ export function GlobalSearchBar({
     };
   }, [metadata, recentVisits]);
 
-  // Execute live search (cached plain text + live metadata)
-  const searchBundle = useMemo(() => {
+  // Execute live search (cached plain text + live metadata) only when dropdown is open
+  const searchBundle = useMemo<SearchResultsBundle>(() => {
+    if (!isOpen) {
+      return {
+        parsed: parseSearchQuery(""),
+        notes: [],
+        agenda: [],
+        mindmap: [],
+        totalCount: 0,
+      };
+    }
     void cacheRevision; // Trigger recomputation when background cache warming completes
     return workspaceSearchIndex.search({
       query: debouncedQuery,
@@ -479,7 +493,7 @@ export function GlobalSearchBar({
       workspacePath,
       syncVersion,
     });
-  }, [cacheRevision, debouncedQuery, metadata, syncVersion, workspacePath]);
+  }, [cacheRevision, debouncedQuery, isOpen, metadata, syncVersion, workspacePath]);
 
   const isEmptyQueryState = debouncedQuery.trim().length === 0;
 

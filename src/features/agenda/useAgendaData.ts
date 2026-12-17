@@ -30,8 +30,12 @@ export interface BatchVisibilityUpdate {
 }
 
 export function useAgendaData(activeDates: string[]) {
-  const { storage, workspacePath, syncVersion, reportExternalFileRefresh } =
-    useWorkspace();
+  const {
+    storage,
+    workspacePath,
+    focusCheckVersion,
+    reportExternalFileRefresh,
+  } = useWorkspace();
   const [daysByDate, setDaysByDate] = useState<
     Record<string, AgendaDayDocument>
   >({});
@@ -41,7 +45,7 @@ export function useAgendaData(activeDates: string[]) {
   const requestIdRef = useRef(0);
   const loadedMtimesRef = useRef<Record<string, number | null>>({});
   const loadedUpdatedAtsRef = useRef<Record<string, string | null>>({});
-  const lastHandledSyncVersionRef = useRef(syncVersion);
+  const lastHandledSyncVersionRef = useRef(focusCheckVersion);
 
   const datesKey = useMemo(() => activeDates.join("|"), [activeDates]);
   const stableDates = useMemo(
@@ -99,10 +103,13 @@ export function useAgendaData(activeDates: string[]) {
 
   // External sync guard: check active agenda dates on focus / manual refresh
   useEffect(() => {
-    if (syncVersion === 0 || syncVersion === lastHandledSyncVersionRef.current) {
+    if (
+      focusCheckVersion === 0 ||
+      focusCheckVersion === lastHandledSyncVersionRef.current
+    ) {
       return;
     }
-    lastHandledSyncVersionRef.current = syncVersion;
+    lastHandledSyncVersionRef.current = focusCheckVersion;
     if (!workspacePath || stableDates.length === 0) {
       return;
     }
@@ -146,7 +153,13 @@ export function useAgendaData(activeDates: string[]) {
     return () => {
       cancelled = true;
     };
-  }, [reportExternalFileRefresh, stableDates, storage, syncVersion, workspacePath]);
+  }, [
+    focusCheckVersion,
+    reportExternalFileRefresh,
+    stableDates,
+    storage,
+    workspacePath,
+  ]);
 
   const createItem = useCallback(
     async (input: CreateAgendaItemInput): Promise<AgendaItem | null> => {

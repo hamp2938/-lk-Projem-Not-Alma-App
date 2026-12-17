@@ -33,6 +33,7 @@ import {
   ExternalModificationError,
   getStoredNoteBodyFont,
   persistNoteBodyFont,
+  registerBeforeCloseFlusher,
   useWorkspace,
   type FolderRecord,
   type NoteBodyFont,
@@ -192,7 +193,7 @@ export function NoteDetailView({
   onDeleteNote,
   onOpenTagManager,
 }: NoteDetailViewProps) {
-  const { metadata, storage, syncVersion, reportExternalFileRefresh } =
+  const { metadata, storage, focusCheckVersion, reportExternalFileRefresh } =
     useWorkspace();
 
   const [note, setNote] = useState<NoteDocument | null>(null);
@@ -215,10 +216,11 @@ export function NoteDetailView({
     mtimeMs: number | null;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
-    "idle",
-  );
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const debounceRef = useRef<number | null>(null);
   const contentDebounceRef = useRef<number | null>(null);
@@ -227,7 +229,7 @@ export function NoteDetailView({
   const loadedUpdatedAtRef = useRef<string | null>(null);
   const externalConflictRef = useRef(externalConflict);
   externalConflictRef.current = externalConflict;
-  const lastHandledSyncVersionRef = useRef(syncVersion);
+  const lastHandledSyncVersionRef = useRef(focusCheckVersion);
   const pendingTitleRef = useRef<{ id: string; title: string } | null>(null);
   const pendingContentRef = useRef<{
     id: string;
@@ -235,6 +237,8 @@ export function NoteDetailView({
   } | null>(null);
   const isTitleFocusedRef = useRef(false);
   const titleEditVersionRef = useRef(0);
+  const contentSaveSeqRef = useRef(0);
+  const inflightSaveRef = useRef<Promise<unknown> | null>(null);
 
   // A save was rejected because the file changed on disk after it was loaded:
   // load the disk version and surface the conflict banner instead of overwriting.
@@ -283,12 +287,15 @@ export function NoteDetailView({
       const trimmed = rawTitle.trim() || "Adsız Not";
 
       setSaveState("saving");
+      setSaveError(null);
       try {
-        const updated = await storage.updateNoteMetadata(
+        const promise = storage.updateNoteMetadata(
           targetId,
           { title: trimmed },
           loadedMtimeRef.current,
         );
+        inflightSaveRef.current = promise;
+        const updated = await promise;
         const notePath = await storage.getNotePath(targetId);
         if (activeNoteIdRef.current === targetId) {
           loadedUpdatedAtRef.current = updated.updatedAt;
@@ -303,7 +310,9 @@ export function NoteDetailView({
               : updated,
           );
           if (titleEditVersionRef.current === requestVersion) {
-            setSaveState("saved");
+            if (pendingContentRef.current === null) {
+              setSaveState("saved");
+            }
             if (syncInputAfterSave || !isTitleFocusedRef.current) {
               setTitleDraft(updated.title);
             }
@@ -317,9 +326,10 @@ export function NoteDetailView({
           }
           return;
         }
+        pendingTitleRef.current = { id: targetId, title: rawTitle };
         if (activeNoteIdRef.current === targetId) {
-          setSaveState("idle");
-          setLoadError(
+          setSaveState("error");
+          setSaveError(
             err instanceof Error ? err.message : "Not başlığı kaydedilemedi.",
           );
         }
@@ -335,14 +345,18 @@ export function NoteDetailView({
         contentDebounceRef.current = null;
       }
       pendingContentRef.current = null;
+      const seq = ++contentSaveSeqRef.current;
 
       setSaveState("saving");
+      setSaveError(null);
       try {
-        const updated = await storage.updateNoteContent(
+        const promise = storage.updateNoteContent(
           targetId,
           content,
           loadedMtimeRef.current,
         );
+        inflightSaveRef.current = promise;
+        const updated = await promise;
         if (!updated) {
           if (activeNoteIdRef.current === targetId) {
             setSaveState("idle");
@@ -362,7 +376,13 @@ export function NoteDetailView({
                 }
               : prev,
           );
-          setSaveState("saved");
+          if (
+            contentSaveSeqRef.current === seq &&
+            pendingContentRef.current === null &&
+            pendingTitleRef.current === null
+          ) {
+            setSaveState("saved");
+          }
         }
       } catch (err) {
         if (err instanceof ExternalModificationError) {
@@ -372,9 +392,10 @@ export function NoteDetailView({
           }
           return;
         }
+        pendingContentRef.current = { id: targetId, content };
         if (activeNoteIdRef.current === targetId) {
-          setSaveState("idle");
-          setLoadError(
+          setSaveState("error");
+          setSaveError(
             err instanceof Error ? err.message : "Not içeriği kaydedilemedi.",
           );
         }
@@ -421,6 +442,7 @@ export function NoteDetailView({
     loadedMtimeRef.current = null;
     loadedUpdatedAtRef.current = null;
     setExternalConflict(null);
+    setSaveError(null);
     setEditorRevision(0);
 
     if (!noteId) {
@@ -434,6 +456,7 @@ export function NoteDetailView({
     let cancelled = false;
     setIsLoading(true);
     setLoadError(null);
+    setSaveError(null);
     setSaveState("idle");
 
     void (async () => {
@@ -525,10 +548,13 @@ export function NoteDetailView({
 
   // External sync guard: check active note on focus / manual refresh
   useEffect(() => {
-    if (syncVersion === 0 || syncVersion === lastHandledSyncVersionRef.current) {
+    if (
+      focusCheckVersion === 0 ||
+      focusCheckVersion === lastHandledSyncVersionRef.current
+    ) {
       return;
     }
-    lastHandledSyncVersionRef.current = syncVersion;
+    lastHandledSyncVersionRef.current = focusCheckVersion;
     if (!noteId) {
       return;
     }
@@ -594,10 +620,10 @@ export function NoteDetailView({
     return () => {
       cancelled = true;
     };
-  }, [noteId, reportExternalFileRefresh, storage, syncVersion]);
+  }, [focusCheckVersion, noteId, reportExternalFileRefresh, storage]);
 
-  // Flush pending title and content saves immediately before link navigation or on unmount
-  const flushPendingNow = useCallback(() => {
+  // Flush pending title and content saves immediately before link navigation, window close, or unmount
+  const flushPendingNow = useCallback(async () => {
     if (debounceRef.current !== null) {
       window.clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -611,33 +637,26 @@ export function NoteDetailView({
     }
     const pendingTitle = pendingTitleRef.current;
     if (pendingTitle) {
-      pendingTitleRef.current = null;
-      void storage
-        .updateNoteMetadata(
-          pendingTitle.id,
-          { title: pendingTitle.title.trim() || "Adsız Not" },
-          loadedMtimeRef.current,
-        )
-        .catch(() => undefined);
+      await flushTitleSave(pendingTitle.id, pendingTitle.title, false);
     }
     const pendingContent = pendingContentRef.current;
     if (pendingContent) {
-      pendingContentRef.current = null;
-      void storage
-        .updateNoteContent(
-          pendingContent.id,
-          pendingContent.content,
-          loadedMtimeRef.current,
-        )
-        .catch(() => undefined);
+      await flushContentSave(pendingContent.id, pendingContent.content);
     }
-  }, [storage]);
+    if (inflightSaveRef.current) {
+      await inflightSaveRef.current.catch(() => undefined);
+    }
+  }, [flushContentSave, flushTitleSave]);
 
   useEffect(() => {
-    const unregister = registerBeforeLinkNavigateFlusher(flushPendingNow);
+    const unregisterLink = registerBeforeLinkNavigateFlusher(() => {
+      void flushPendingNow();
+    });
+    const unregisterClose = registerBeforeCloseFlusher(flushPendingNow);
     return () => {
-      unregister();
-      flushPendingNow();
+      unregisterLink();
+      unregisterClose();
+      void flushPendingNow();
     };
   }, [flushPendingNow]);
 
@@ -685,53 +704,73 @@ export function NoteDetailView({
   );
 
   const handleMoveNote = async (targetParentId: string | null) => {
-    if (!note) return;
+    if (!note || externalConflictRef.current !== null) return;
     setSaveState("saving");
-    const updated = await storage.updateNoteMetadata(note.id, {
-      parentId: targetParentId,
-    });
-    const notePath = await storage.getNotePath(note.id);
-    if (activeNoteIdRef.current === note.id) {
-      loadedUpdatedAtRef.current = updated.updatedAt;
-      loadedMtimeRef.current = storage.getLastKnownFileMtime(notePath);
-      setNote((prev) =>
-        prev && prev.id === note.id
-          ? {
-              ...prev,
-              parentId: updated.parentId,
-              updatedAt: updated.updatedAt,
-            }
-          : updated,
-      );
-      setSaveState("saved");
+    setSaveError(null);
+    try {
+      const updated = await storage.updateNoteMetadata(note.id, {
+        parentId: targetParentId,
+      });
+      const notePath = await storage.getNotePath(note.id);
+      if (activeNoteIdRef.current === note.id) {
+        loadedUpdatedAtRef.current = updated.updatedAt;
+        loadedMtimeRef.current = storage.getLastKnownFileMtime(notePath);
+        setNote((prev) =>
+          prev && prev.id === note.id
+            ? {
+                ...prev,
+                parentId: updated.parentId,
+                updatedAt: updated.updatedAt,
+              }
+            : updated,
+        );
+        setSaveState("saved");
+      }
+    } catch (err) {
+      if (activeNoteIdRef.current === note.id) {
+        setSaveState("error");
+        setSaveError(
+          err instanceof Error ? err.message : "Not klasöre taşınamadı.",
+        );
+      }
     }
   };
 
   const handleToggleTag = async (tagId: string) => {
-    if (!note) return;
+    if (!note || externalConflictRef.current !== null) return;
     const exists = note.tagIds.includes(tagId);
     const nextTagIds = exists
       ? note.tagIds.filter((id) => id !== tagId)
       : [...note.tagIds, tagId];
 
     setSaveState("saving");
-    const updated = await storage.updateNoteMetadata(note.id, {
-      tagIds: nextTagIds,
-    });
-    const notePath = await storage.getNotePath(note.id);
-    if (activeNoteIdRef.current === note.id) {
-      loadedUpdatedAtRef.current = updated.updatedAt;
-      loadedMtimeRef.current = storage.getLastKnownFileMtime(notePath);
-      setNote((prev) =>
-        prev && prev.id === note.id
-          ? {
-              ...prev,
-              tagIds: updated.tagIds,
-              updatedAt: updated.updatedAt,
-            }
-          : updated,
-      );
-      setSaveState("saved");
+    setSaveError(null);
+    try {
+      const updated = await storage.updateNoteMetadata(note.id, {
+        tagIds: nextTagIds,
+      });
+      const notePath = await storage.getNotePath(note.id);
+      if (activeNoteIdRef.current === note.id) {
+        loadedUpdatedAtRef.current = updated.updatedAt;
+        loadedMtimeRef.current = storage.getLastKnownFileMtime(notePath);
+        setNote((prev) =>
+          prev && prev.id === note.id
+            ? {
+                ...prev,
+                tagIds: updated.tagIds,
+                updatedAt: updated.updatedAt,
+              }
+            : updated,
+        );
+        setSaveState("saved");
+      }
+    } catch (err) {
+      if (activeNoteIdRef.current === note.id) {
+        setSaveState("error");
+        setSaveError(
+          err instanceof Error ? err.message : "Etiket güncellenemedi.",
+        );
+      }
     }
   };
 
@@ -956,6 +995,38 @@ export function NoteDetailView({
         </Button>
       </div>
     </div>
+  ) : saveError ? (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-bento-border bg-bento-panel px-4 py-2 text-xs sm:px-6"
+    >
+      <div className="flex min-w-0 items-center gap-2 text-destructive">
+        <AlertCircle
+          className="h-4 w-4 shrink-0"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <span className="truncate">{saveError}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => void flushPendingNow()}
+        >
+          Tekrar Dene
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={() => setSaveError(null)}
+        >
+          Kapat
+        </Button>
+      </div>
+    </div>
   ) : null;
 
   return (
@@ -969,7 +1040,23 @@ export function NoteDetailView({
           aria-live="polite"
           className="hidden items-center gap-1 px-1.5 font-mono text-[12px] sm:inline-flex"
         >
-          {saveState === "saving" ? (
+          {externalConflict !== null ? (
+            <>
+              <AlertCircle
+                className="h-3.5 w-3.5 text-[var(--editor-text-amber)]"
+                strokeWidth={2}
+              />
+              <span className="text-[var(--editor-text-amber)]">Çakışma</span>
+            </>
+          ) : saveState === "error" ? (
+            <>
+              <AlertCircle
+                className="h-3.5 w-3.5 text-destructive"
+                strokeWidth={2}
+              />
+              <span className="text-destructive">Kaydedilemedi</span>
+            </>
+          ) : saveState === "saving" ? (
             <span className="text-muted-foreground">Kaydediliyor...</span>
           ) : (
             <>

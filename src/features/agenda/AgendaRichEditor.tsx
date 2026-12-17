@@ -45,7 +45,7 @@ interface AgendaRichEditorProps {
   historyKey: string;
   initialContent: TipTapDocument;
   onChange: (doc: TipTapDocument) => void;
-  saveStatus?: "idle" | "saving" | "saved";
+  saveStatus?: "idle" | "saving" | "saved" | "error";
 }
 
 interface SelectionSnapshot {
@@ -126,9 +126,7 @@ function AgendaMiniToolbar({
     const from = Math.max(0, Math.min(snapshot.from, docSize));
     const to = Math.max(from, Math.min(snapshot.to, docSize));
     const trimmedText = snapshot.selectedText.trim();
-    const label =
-      trimmedText ||
-      (target.targetType === "agenda" ? target.targetId : target.title);
+    const label = trimmedText;
 
     const nextChar =
       to < docSize ? editor.state.doc.textBetween(to, to + 1, "") : "";

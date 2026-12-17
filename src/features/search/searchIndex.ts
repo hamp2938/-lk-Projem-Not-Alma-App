@@ -1,5 +1,4 @@
 import {
-  type AgendaDayDocument,
   type AgendaItem,
   type StorageService,
   type WorkspaceMetadataFile,
@@ -240,12 +239,14 @@ function parseTurkishDatePhrase(raw: string): string | null {
 
 interface CachedNoteText {
   updatedAt: string;
+  revision: number;
   plainText: string;
   foldedPlainText: string;
 }
 
 interface CachedMindMapNodes {
   updatedAt: string;
+  revision: number;
   nodeTexts: string[];
   foldedNodeTexts: string[];
 }
@@ -264,15 +265,25 @@ class WorkspaceSearchIndexCache {
   private workspacePath: string | null = null;
   private lastSyncVersion = -1;
   private lastAgendaRevision = -1;
+  private generation = 0;
+  private inFlightGeneration = -1;
   private noteCache = new Map<string, CachedNoteText>();
   private mindMapCache = new Map<string, CachedMindMapNodes>();
+  private agendaByDate = new Map<
+    string,
+    { revision: number; entries: CachedAgendaEntry[] }
+  >();
   private agendaEntries: CachedAgendaEntry[] = [];
   private agendaLoaded = false;
   private inFlightRefresh: Promise<boolean> | null = null;
 
   reset(): void {
+    this.generation += 1;
+    this.inFlightRefresh = null;
+    this.inFlightGeneration = -1;
     this.noteCache.clear();
     this.mindMapCache.clear();
+    this.agendaByDate.clear();
     this.agendaEntries = [];
     this.agendaLoaded = false;
     this.lastAgendaRevision = -1;
@@ -307,12 +318,13 @@ class WorkspaceSearchIndexCache {
   }): Promise<boolean> {
     const { storage, workspacePath, metadata, syncVersion } = params;
     this.checkInvalidation(workspacePath, syncVersion);
+    const gen = this.generation;
 
     if (!workspacePath || !metadata) {
       return false;
     }
 
-    if (this.inFlightRefresh) {
+    if (this.inFlightRefresh && this.inFlightGeneration === gen) {
       return this.inFlightRefresh;
     }
 
@@ -333,36 +345,43 @@ class WorkspaceSearchIndexCache {
 
       const staleNotes = noteEntries.filter((entry) => {
         const cached = this.noteCache.get(entry.id);
-        return !cached || cached.updatedAt !== entry.updatedAt;
+        const rev = storage.getNoteRevision(entry.id);
+        return !cached || cached.updatedAt !== entry.updatedAt || cached.revision !== rev;
       });
 
       for (let i = 0; i < staleNotes.length; i += DISK_READ_BATCH_SIZE) {
+        if (gen !== this.generation) {
+          return false;
+        }
         const batch = staleNotes.slice(i, i + DISK_READ_BATCH_SIZE);
         const results = await Promise.all(
           batch.map(async (entry) => {
+            const revision = storage.getNoteRevision(entry.id);
             try {
               const doc = await storage.readNote(entry.id);
-              const plainText = extractTipTapPlainText(doc?.content);
+              const plainText = extractTipTapPlainText(doc?.content, metadata);
               return {
                 id: entry.id,
                 updatedAt: entry.updatedAt,
+                revision,
                 plainText,
                 foldedPlainText: foldTurkish(plainText),
               };
             } catch {
-              return {
-                id: entry.id,
-                updatedAt: entry.updatedAt,
-                plainText: "",
-                foldedPlainText: "",
-              };
+              return null;
             }
           }),
         );
 
+        if (gen !== this.generation) {
+          return false;
+        }
+
         for (const res of results) {
+          if (!res) continue;
           this.noteCache.set(res.id, {
             updatedAt: res.updatedAt,
+            revision: res.revision,
             plainText: res.plainText,
             foldedPlainText: res.foldedPlainText,
           });
@@ -384,13 +403,18 @@ class WorkspaceSearchIndexCache {
 
       const staleMaps = mapEntries.filter((entry) => {
         const cached = this.mindMapCache.get(entry.id);
-        return !cached || cached.updatedAt !== entry.updatedAt;
+        const rev = storage.getMindMapRevision(entry.id);
+        return !cached || cached.updatedAt !== entry.updatedAt || cached.revision !== rev;
       });
 
       for (let i = 0; i < staleMaps.length; i += DISK_READ_BATCH_SIZE) {
+        if (gen !== this.generation) {
+          return false;
+        }
         const batch = staleMaps.slice(i, i + DISK_READ_BATCH_SIZE);
         const results = await Promise.all(
           batch.map(async (entry) => {
+            const revision = storage.getMindMapRevision(entry.id);
             try {
               const doc = await storage.readMindMap(entry.id);
               const nodeTexts: string[] = [];
@@ -408,23 +432,25 @@ class WorkspaceSearchIndexCache {
               return {
                 id: entry.id,
                 updatedAt: entry.updatedAt,
+                revision,
                 nodeTexts,
                 foldedNodeTexts: nodeTexts.map((t) => foldTurkish(t)),
               };
             } catch {
-              return {
-                id: entry.id,
-                updatedAt: entry.updatedAt,
-                nodeTexts: [],
-                foldedNodeTexts: [],
-              };
+              return null;
             }
           }),
         );
 
+        if (gen !== this.generation) {
+          return false;
+        }
+
         for (const res of results) {
+          if (!res) continue;
           this.mindMapCache.set(res.id, {
             updatedAt: res.updatedAt,
+            revision: res.revision,
             nodeTexts: res.nodeTexts,
             foldedNodeTexts: res.foldedNodeTexts,
           });
@@ -432,28 +458,63 @@ class WorkspaceSearchIndexCache {
         }
       }
 
-      // 3. Refresh agenda items if not yet loaded or local agenda revision changed
+      // 3. Incrementally refresh agenda items per date if not yet loaded or local agenda revision changed
       const currentAgendaRev = storage.getAgendaRevision();
       if (!this.agendaLoaded || this.lastAgendaRevision !== currentAgendaRev) {
         const dates = await storage.listAgendaDates();
-        const nextEntries: CachedAgendaEntry[] = [];
+        if (gen !== this.generation) {
+          return false;
+        }
 
-        for (let i = 0; i < dates.length; i += DISK_READ_BATCH_SIZE) {
-          const batchDates = dates.slice(i, i + DISK_READ_BATCH_SIZE);
+        const validDates = new Set(dates);
+        for (const cachedDate of this.agendaByDate.keys()) {
+          if (!validDates.has(cachedDate)) {
+            this.agendaByDate.delete(cachedDate);
+            didChange = true;
+          }
+        }
+
+        const staleDates = dates.filter((date) => {
+          const cached = this.agendaByDate.get(date);
+          const rev = storage.getAgendaDateRevision(date);
+          return !cached || cached.revision !== rev;
+        });
+
+        for (let i = 0; i < staleDates.length; i += DISK_READ_BATCH_SIZE) {
+          if (gen !== this.generation) {
+            return false;
+          }
+          const batchDates = staleDates.slice(i, i + DISK_READ_BATCH_SIZE);
           const loadedDays = await Promise.all(
-            batchDates.map(async (date): Promise<AgendaDayDocument | null> => {
+            batchDates.map(async (date) => {
+              const revision = storage.getAgendaDateRevision(date);
               try {
-                return await storage.readAgendaDay(date);
+                const doc = await storage.readAgendaDay(date);
+                return { date, revision, doc, ok: true as const };
               } catch {
-                return null;
+                return { date, revision, doc: null, ok: false as const };
               }
             }),
           );
 
-          for (const dayDoc of loadedDays) {
-            if (!dayDoc || dayDoc.items.length === 0) {
+          if (gen !== this.generation) {
+            return false;
+          }
+
+          for (const res of loadedDays) {
+            if (!res.ok) {
               continue;
             }
+            const dayDoc = res.doc;
+            if (!dayDoc || dayDoc.items.length === 0) {
+              this.agendaByDate.set(res.date, {
+                revision: res.revision,
+                entries: [],
+              });
+              didChange = true;
+              continue;
+            }
+
             const dateFullLabel = formatTurkishFullDate(dayDoc.date);
             const dateShortLabel = formatTurkishShortDate(dayDoc.date);
             const numericDate = formatTurkishNumericDate(dayDoc.date);
@@ -461,9 +522,10 @@ class WorkspaceSearchIndexCache {
               `${dayDoc.date} ${numericDate} ${dateFullLabel} ${dateShortLabel}`,
             );
 
+            const entries: CachedAgendaEntry[] = [];
             for (const item of dayDoc.items) {
-              const plainText = extractTipTapPlainText(item.contentJson);
-              nextEntries.push({
+              const plainText = extractTipTapPlainText(item.contentJson, metadata);
+              entries.push({
                 item,
                 plainText,
                 foldedTitle: foldTurkish(item.title),
@@ -473,13 +535,25 @@ class WorkspaceSearchIndexCache {
                 dateFullLabel,
               });
             }
+            this.agendaByDate.set(res.date, {
+              revision: res.revision,
+              entries,
+            });
+            didChange = true;
           }
         }
 
-        this.agendaEntries = nextEntries;
+        if (didChange || !this.agendaLoaded) {
+          const rebuilt: CachedAgendaEntry[] = [];
+          for (const bucket of this.agendaByDate.values()) {
+            for (const entry of bucket.entries) {
+              rebuilt.push(entry);
+            }
+          }
+          this.agendaEntries = rebuilt;
+        }
         this.agendaLoaded = true;
         this.lastAgendaRevision = currentAgendaRev;
-        didChange = true;
       }
 
       return didChange;
@@ -488,10 +562,12 @@ class WorkspaceSearchIndexCache {
     const promise = run().finally(() => {
       if (this.inFlightRefresh === promise) {
         this.inFlightRefresh = null;
+        this.inFlightGeneration = -1;
       }
     });
 
     this.inFlightRefresh = promise;
+    this.inFlightGeneration = gen;
     return promise;
   }
 

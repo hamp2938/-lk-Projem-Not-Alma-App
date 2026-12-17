@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushAllBeforeClose } from "./closeFlushRegistry";
 import { loadLocalSettings } from "./settings";
 import { StorageService, storageService } from "./StorageService";
 import type { WorkspaceMetadataFile } from "./types";
@@ -31,6 +32,7 @@ interface WorkspaceContextValue {
   isTauriRuntime: boolean;
   isPicking: boolean;
   syncVersion: number;
+  focusCheckVersion: number;
   isSyncing: boolean;
   lastSyncNotice: SyncNotice | null;
   selectWorkspaceFolder: () => Promise<boolean>;
@@ -54,6 +56,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [focusCheckVersion, setFocusCheckVersion] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncNotice, setLastSyncNotice] = useState<SyncNotice | null>(null);
 
@@ -195,13 +198,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             kind: "updated",
             message: "Harici değişiklikler yüklendi",
           });
+          setSyncVersion((v) => v + 1);
         } else if (manual) {
           showSyncNotice({
             kind: "up-to-date",
             message: "Çalışma alanı güncel",
           });
+          setSyncVersion((v) => v + 1);
         }
-        setSyncVersion((v) => v + 1);
+        setFocusCheckVersion((v) => v + 1);
       } catch {
         showSyncNotice({
           kind: "error",
@@ -218,6 +223,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const reportExternalFileRefresh = useCallback(
     (message = "Harici değişiklikler yüklendi") => {
       showSyncNotice({ kind: "updated", message });
+      setSyncVersion((v) => v + 1);
     },
     [showSyncNotice],
   );
@@ -234,29 +240,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         void refreshWorkspace({ manual: false });
+      } else if (document.visibilityState === "hidden") {
+        void flushAllBeforeClose({ timeoutMs: 2000, blurActiveElement: false });
       }
     };
 
+    const onPageHide = () => {
+      void flushAllBeforeClose({ timeoutMs: 2000, blurActiveElement: true });
+    };
+
     window.addEventListener("focus", onFocus);
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     let unlistenTauri: (() => void) | null = null;
+    let unlistenClose: (() => void) | null = null;
     let disposed = false;
 
     void (async () => {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const off = await getCurrentWindow().onFocusChanged(
+        const currentWindow = getCurrentWindow();
+        const off = await currentWindow.onFocusChanged(
           ({ payload: focused }) => {
             if (focused) {
               void refreshWorkspace({ manual: false });
             }
           },
         );
+        const offClose = await currentWindow.onCloseRequested(async () => {
+          await flushAllBeforeClose({ timeoutMs: 3000, blurActiveElement: true });
+        });
         if (disposed) {
           off();
+          offClose();
         } else {
           unlistenTauri = off;
+          unlistenClose = offClose;
         }
       } catch {
         // Not running in Tauri window context
@@ -266,8 +286,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => {
       disposed = true;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       unlistenTauri?.();
+      unlistenClose?.();
     };
   }, [isTauriRuntime, refreshWorkspace, status]);
 
@@ -281,6 +303,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       isTauriRuntime,
       isPicking,
       syncVersion,
+      focusCheckVersion,
       isSyncing,
       lastSyncNotice,
       selectWorkspaceFolder,
@@ -298,6 +321,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       isTauriRuntime,
       isPicking,
       syncVersion,
+      focusCheckVersion,
       isSyncing,
       lastSyncNotice,
       selectWorkspaceFolder,

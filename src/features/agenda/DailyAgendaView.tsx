@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { Calendar } from "lucide-react";
-import type { AgendaItem, AgendaItemType } from "@/core/storage";
+import type {
+  AgendaDayDocument,
+  AgendaItem,
+  AgendaItemType,
+} from "@/core/storage";
 import { cn } from "@/lib/utils";
 import { AgendaItemRow } from "./AgendaItemRow";
 import {
@@ -30,7 +34,7 @@ interface DailyAgendaViewProps {
     date: string,
     itemId: string,
     patch: UpdateAgendaItemPatch,
-  ) => Promise<unknown>;
+  ) => Promise<AgendaDayDocument | null>;
   onDeleteItem: (date: string, itemId: string) => Promise<void>;
   onToggleCompleted: (item: AgendaItem) => Promise<void>;
   onToggleShowInCalendar: (item: AgendaItem) => Promise<void>;

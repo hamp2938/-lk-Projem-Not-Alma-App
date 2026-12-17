@@ -30,6 +30,10 @@ export {
   ExternalModificationError,
 } from "./StorageService";
 export {
+  registerBeforeCloseFlusher,
+  flushAllBeforeClose,
+} from "./closeFlushRegistry";
+export {
   WorkspaceProvider,
   useWorkspace,
   type WorkspaceStatus,
