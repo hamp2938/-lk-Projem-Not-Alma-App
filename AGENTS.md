@@ -1,0 +1,132 @@
+# AGENTS.md — Personal Workspace App (PC First, Android Ready)
+
+## 1. Project Identity & Core Stack
+- **Goal:** Ultra-stable, fast, offline-first personal workspace combining Rich Notes, Unified Agenda/Calendar, and Mind Maps with zero-broken-link UUID cross-referencing.
+- **Tech Stack:** Tauri v2 + React + TypeScript + Vite + Tailwind CSS + shadcn/ui + Lucide Icons.
+- **Core Libraries:**
+  - Rich Text Editor: `@tiptap/react` (stored natively as TipTap JSON, NEVER Markdown/HTML).
+  - Mind Map: `@xyflow/react` + `dagre` (for auto-layout).
+- **Target Devices:** Windows Desktop (primary build first), later packaged for Android via Tauri v2 (Samsung Galaxy A37 5G and Redmi Pad SE — mid-range hardware).
+
+## 2. Hard Architectural Constraints (DO NOT VIOLATE)
+- **UI Language:** 100% Turkish for all visible labels, menus, placeholders, tooltips, and dialogs. Code, comments, and filenames remain in English.
+- **Storage Format (Option A Sync-Safe):** Every entity MUST be saved as an individual human-readable `.json` file inside a user-selected local workspace folder so Syncthing / Google Drive Desktop can sync without conflicts:
+  - `workspace.json` (global metadata, folder tree, tag definitions, UUID lookup index)
+  - `notes/<uuid>.json` (TipTap JSON document + note metadata)
+  - `agenda/<YYYY-MM-DD>.json` (daily agenda/calendar items array)
+  - `mindmaps/<uuid>.json` (nodes, edges, viewport state)
+- **No Tag Inheritance:** Folders and Notes can both have colored named tags, but notes NEVER inherit tags from their parent folder.
+- **UUID Linking:** Cross-links store only `{ targetType, targetId }` (UUID or `YYYY-MM-DD`). Display titles resolve dynamically from the index so renaming/moving never breaks links.
+- **Scope Freeze (v1):** NO image uploads, NO file attachments, NO cloud APIs/OAuth, NO AI-generated placeholder clutter.
+- **Performance (Redmi Pad SE Guard):** ZERO `backdrop-blur` anywhere in CSS. Enable `onlyRenderVisibleElements` on React Flow. Avoid heavy box-shadows.
+- **Design Compliance:** Always read and obey `DESIGN.md` before building or editing any UI component.
+
+## 3. Token & Execution Protocol
+1. **Read First:** Before scanning the codebase, read this `AGENTS.md` (especially Section 4) to locate exact files. Do NOT recursively read unrelated files.
+2. **Error Loop Guard:** If a build or runtime error persists after 2 fix attempts, STOP immediately, explain the blocker clearly, and ask the user before retrying.
+3. **Minimal Output:** Keep terminal/tool noise minimal.
+4. **User Reporting Language:** Write your final summary to the user in **Turkish**, maximum 4 concise bullet points (what was done + how to test).
+5. **Map Maintenance:** Whenever asked to close a phase, update Section 4 below with a 1-line summary of each new/modified module and mark the phase completed.
+
+## 4. Architecture & File Map (Updated by Agent After Each Phase)
+- **Completed Phases:** Phase 0 (App Shell & Design System), Phase 1 (Local JSON Storage & UUID Index), Phase 2 (Folders, Notes & Tags), Phase 2 Audit Hardening (race-condition fix, audited by Claude Sonnet 5.5 Medium), Phase 3 (TipTap Rich Text Editor), Phase 4 (Unified Agenda & Calendar), Phase 5 (UUID Cross-Linking & Custom Chips), Phase 6 (Mind Map Engine), Phase 7 (Sync Safety & Polish), Phase 7 UI & Popup Polish (1-B Navigation Shell, 2-A Tonal Hierarchy & Popup Overhaul), Typography Overhaul & Corner/Tag Softening Pass, Agenda & Tagging Organic UI Polish, Editorial Bento Layout Overhaul, Zero-Blur Ambient Background Halos, 9-Theme Atmospheric Palette System, Unified Animated Glow & Tag Grid Polish, Phase 7.2 (Live Global Search Bar), Phase 7.5 (Standalone Windows Desktop Packaging).
+- **In Progress:** None.
+- **Directory Map:**
+  - `AGENTS.md` — Project rules, architecture constraints, and living file map.
+  - `DESIGN.md` — Visual design constitution (Editorial Bento matte slate-charcoal & calm lavender palette, typography, 3-zone bento shell, link chip specs, anti-slop rules).
+  - `backups/faz 7 tasarımsal değişim öncesi yedek1/` — 41-file pre-change backup snapshot ignored by TypeScript, Vite, and Tailwind v4.
+  - `backups/tipografi-ve-yumusatma-oncesi/` — 24-file pre-change backup snapshot before typography overhaul and corner/tag softening.
+  - `backups/ajanda-ve-etiket-cilasi-oncesi/` — 12-file pre-change backup snapshot before Agenda & Tagging organic UI polish.
+  - `backups/kenar-cubugu-genislik-oncesi/` — 6-file pre-change backup snapshot before adding resizable Notes/MindMap drawer width.
+  - `backups/editoryal-bento-arayuz-oncesi/` — 24-file pre-change backup snapshot before Editorial Bento Layout overhaul.
+  - `backups/arka-plan-haleleri-oncesi/` — Pre-change backup snapshot before adding Zero-Blur Ambient Background Halos and translucent bento surfaces.
+  - `backups/haleler-opaklik-ayari-oncesi/` — 11-file pre-change backup snapshot before ambient halo visibility & translucent `--bento-panel`/`--bento-canvas` tuning.
+  - `backups/haleler-v2-oncesi/` — 15-file pre-change backup snapshot before 4-layer organic aurora halos & `Kart Saydamlığı` preset control.
+  - `backups/baglanti-geri-alma-ve-kaldirma-oncesi/` — 12-file pre-change backup snapshot before cross-link session undo/redo persistence and 1-click link removal/unlink controls.
+  - `backups/ctrl-z-duzeltme-oncesi/` — 7-file pre-change backup snapshot before `Ctrl+Z`/`Ctrl+Y` global window shortcut, `event.code` key handling, and storage read/write queue synchronization fix.
+  - `backups/baglanti-butonu-fix-oncesi/` — 9-file pre-change backup snapshot before fixing pinned `Bağla` button focus/selection preservation in `AgendaRichEditor.tsx` and `WorkspaceMindNode.tsx`.
+  - `backups/zihin-haritasi-undo-kesin-fix/` — Pre-change backup snapshot before replacing component-local Mind Map undo/redo with session-persisted `mindMapHistoryStore.ts`.
+  - `backups/dokuz-tema-paketi-oncesi/` — Pre-change backup snapshot before implementing the 9-Theme Atmospheric Palette System, parameterized aurora halos (`--halo-1..4`), and unified `Tema Seç` picker.
+  - `backups/cila-glow-etiket-oncesi/` — 19-file pre-change backup snapshot before Unified Theme-Aware Animated Glow Language, Note Detail header cleanup, and fixed 2×3 scrollable Tag Grid + Portal Tag Picker fix.
+  - `backups/faz-7-2-canli-arama-bari-oncesi/` — 7-file pre-change backup snapshot before Phase 7.2 live inline Global Search Bar and Portal Bento results dropdown.
+  - `guncelle.bat` & `app/CalismaOrtami.exe` — 1-click Turkish rebuild/update script (lock check, `tsc`, `tauri build --no-bundle`, safe copy, Desktop `Çalışma Alanı.lnk` guard) and standalone Windows release executable (gitignored; pre-change backup in `backups/faz-7-5-masaustu-paketleme-oncesi/`).
+  - `package.json` — Tauri v2 (`@tauri-apps/plugin-fs`, `@tauri-apps/plugin-dialog`), React 19, Tailwind v4, Lucide, TipTap v3 (`@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-*`), `@xyflow/react`, `dagre`, and offline `@fontsource-variable/plus-jakarta-sans` + `@fontsource-variable/newsreader` font dependencies.
+  - `tsconfig.json` — TypeScript config with `@/*` path alias to `./src/*` and `backups` excluded.
+  - `vite.config.ts` — Vite + `@tailwindcss/vite` plugin, `@` alias, `backups` watch ignore, and Tauri dev server settings.
+  - `components.json` — shadcn/ui New York configuration for Tailwind v4 and Lucide icons.
+  - `index.html` — Turkish root document (`lang="tr"`, `data-theme="editorial-night"`) with synchronous FOUC-prevention script migrating legacy `dark`/`light` to `editorial-night`/`parchment` and restoring `data-card-translucency`.
+  - `src/main.tsx` — React root entry loading offline `Plus Jakarta Sans` and `Newsreader` variable fonts and `index.css`.
+  - `src/App.tsx` — Root component wrapping `AppShell` in `WorkspaceProvider`.
+  - `src/index.css` — Tailwind CSS v4 config (`@source not "../backups"`), `@xyflow/react/dist/style.css` + transparent `.workspace-mindmap-flow` theme (`--mindmap-dot`, `--mindmap-edge`) & hover-revealed handle overrides, `Plus Jakarta Sans` (`--font-sans` & tabular-nums `--font-mono`) + `Newsreader` (`--font-editorial`) font mapping, strict `ui-monospace` for code/pre only, 9-Theme Atmospheric Palette System (`editorial-night`, `bloody-moon`, `deep-forest`, `lillypad-garden`, `parchment`, `dusty-navy`, `aurora-borealis`, `amethyst-marble`, `kachi-poppy` via `:root[data-theme="..."]`) with lifted high-luminance `--glow-rgb` tokens, dynamic RGB surface channels (`--panel-rgb`, `--canvas-rgb`) combined with 3-level `data-card-translucency` alphas (`--panel-alpha`/`--canvas-alpha`: `0.58`/`0.68`, `0.72`/`0.80`, `0.88`/`0.92`), GPU-composited opacity-only animated glow classes (`.workspace-glow-row`, `.workspace-glow-pill`, `data-active="true"`, luminous `1px` inner rim + soft inner wash + outer halo, softer `parchment` light calibration, `prefers-reduced-motion: reduce` zero-duration override), per-theme 4-layer zero-blur organic aurora halos (`--halo-1..4` with elliptical radial gradients, 8-value organic `border-radius`, GPU-composited `14s`–`22s` `translate3d`/`rotate`/`scaleX`/`scaleY` orbits, `prefers-reduced-motion` & `data-halo-paused` pause rules), 150ms overlay/surface transitions (zero `backdrop-blur` / `filter: blur()`), harmonized dark + parchment editor text color & 7 soft-washed tag color variables, `.tiptap-editor` / `.tiptap-editor-compact` / editorial body styles, and theme-adaptive `.workspace-link-chip` capsule styles.
+  - `src/lib/utils.ts` — `cn` class-name merge helper for shadcn/ui.
+  - `src/components/ui/` — Audited shadcn/ui primitives (`button`, `tooltip`, `separator`, `dialog`, `input`, `popover`, `dropdown-menu`, `alert-dialog`) standardized to softened geometry (`rounded-2xl` overlays with ultra-soft hairline borders, `rounded-xl` tonal inputs, `rounded-lg` buttons/menu items), `30px–32px` controls, `13px` typography, `150ms` transitions, zero `backdrop-blur`, and Turkish labels.
+  - `src/components/layout/` — 100% Turkish 3-Zone Editorial Bento shell (`Sidebar` Bottom-Right Bento Dock card with optional top `Etiketler & Araçlar` slot, 3 module switcher buttons, `Tema Seç` 9-theme Palette popover trigger & Settings gear; `MobileNav` floating bottom capsule `< 900px`; `TopBar` split Left/Right floating `rounded-2xl` capsules with Back/Forward, breadcrumb, inline expanding `GlobalSearchBar`, view-injected contextual status/actions slots, `Yenile`, mobile `Tema Seç` popover, & inline sync notice) plus:
+    - `AppShell.tsx` — 3-Zone Editorial Bento frame (`p-3 gap-3`) layered (`relative z-10`) over a `fixed inset-0 z-0` zero-blur parameterized aurora halo backdrop with `visibilitychange` auto-pause, declarative portal slots (`BentoTopBarBeforeRefresh`, `BentoTopBarAfterRefresh`, `BentoRightTopCard`, `BentoRightBottomExtra`, `useBentoMobileDrawer`), responsive `< 900px` slide-over drawer (zero `backdrop-blur`), `NavigationProvider`, and storage readiness gate.
+    - `ThemePickerPopover.tsx` — Shared `ThemeSelectorList` and `ThemePickerPopover` (`Palette` icon button `Tema Seç`) displaying all 9 themes with 4 circular swatches (`base`, `primary`, `secondary`, `halo`), Turkish names, `Açık` badge on `parchment`, and active checkmark.
+    - `QuickJumpDialog.tsx` — Raycast/Linear-style `Ctrl+K` command palette with borderless `44px` top search input, single-line rows with right-aligned metadata, and `11px` keyboard hint footer.
+    - `SettingsDialog.tsx` — Synchronized 9-theme `ThemeSelectorList` right above 3-segment `Arka Plan Haleleri` (`Hareketli / Sabit / Kapalı`) and `Kart Saydamlığı` (`Belirgin / Dengeli / Mat`) controls, and active workspace folder selector (`Çalışma Klasörü Seç`).
+    - `WorkspaceOnboarding.tsx` — First-run Turkish folder setup and workspace error recovery screen.
+    - `useResizableDrawer.ts` — Shared pointer/keyboard resizable drawer hook (`220px–420px`, default `240px`, double-click reset, persisted in `localStorage`) used by Notes and Mind Map sidebars.
+  - `src/core/storage/` — Local JSON storage layer:
+    - `types.ts` — Workspace metadata, UUID index, 9-pack `ThemeMode`, `AmbientHalosMode`, `CardTranslucencyMode`, note, agenda (`AgendaItemType`, `AgendaViewMode`, `AgendaItem`, `AgendaDayDocument`), and mind map (`MindMapEdgeVariant`, `MindMapEdgeLineStyle`, `WorkspaceMindNodeData`, `MindMapEdgeData`, `MindMapDocument`) JSON schemas.
+    - `settings.ts` — `localStorage` persistence with legacy `dark`/`light` → `editorial-night`/`parchment` migration (`normalizeThemeMode`), sidebar state, last section, `workspacePath`, `noteBodyFont` (`modern` | `editorial`), `drawerWidth` (`220–420px`, default `240px`), `ambientHalos` (`animated` | `static` | `off`, default `animated`), and `cardTranslucency` (`vivid` | `balanced` | `matte`, default `vivid`).
+    - `StorageService.ts` — Atomic JSON read/write helpers, folder bootstrap, in-memory + disk UUID index, immutable metadata snapshots, serialized `runMeta` queue, per-note `noteQueues`, per-day `agendaQueues`, per-map `mindMapQueues`, queue-synchronized `readNoteWithMeta` / `readAgendaRange` (awaiting in-flight local mutations before disk read to prevent stale reads on rapid navigation), `listAgendaDates` & `getAgendaRevision` helpers for search indexing, `fileMtimes` tracking + read-only external sync checks (`reloadWorkspaceMetadataFromDisk`, `checkNoteExternalUpdate`, `checkAgendaDatesExternalUpdate`, `checkMindMapExternalUpdate`), stale-write guards (`runMeta` rebases on externally replaced `workspace.json`; `updateNoteContent` / `updateNoteMetadata` / `saveMindMapState` accept `expectedMtimeMs` and throw `ExternalModificationError` instead of overwriting newer disk data, tracked via `ownWriteMtimes`), and folder/note/tag CRUD + cascade delete operations.
+    - `WorkspaceProvider.tsx` — React context provider and `useWorkspace` hook managing workspace lifecycle, window/visibility/Tauri focus sync guard, manual `refreshWorkspace`, and `lastSyncNotice`.
+    - `index.ts` — Barrel exports for storage service (incl. `ExternalModificationError`), provider, settings, and types.
+  - `src/core/theme/useTheme.ts` — 9-Theme pack registry (`THEME_PACKS`, `getThemePack`, `isLightTheme`) and `useTheme` hook syncing `data-theme`, `.dark` class (all 8 dark themes; removed only on `parchment`), `color-scheme` meta, and `localStorage` with legacy migration.
+  - `src/core/navigation/` — Deep navigation & history stack:
+    - `types.ts` — `NavigationLocation` discriminated union (`notes`, `agenda`, `mindmap`), equality, and `YYYY-MM-DD` validator.
+    - `useNavigationHistory.ts` — 100-entry Back/Forward history stack with per-section context memory.
+    - `NavigationProvider.tsx` — React context, `useNavigation` hook, `navigateToCrossLink`, TopBar breadcrumb formatter, and capture-phase `Alt+←`/`Alt+→` shortcuts.
+    - `index.ts` — Barrel exports for navigation provider, hooks, and helpers.
+  - `src/features/search/` — Cross-module live global search feature:
+    - `searchIndex.ts` — Turkish locale-safe (`tr-TR`) cached cross-module search index across Notes (title, folder, tags, TipTap body snippets), Agenda (items & Turkish/ISO dates), and Mind Maps (titles & node labels) with `#`/`@`/`/` prefix filters and incremental cache invalidation.
+    - `GlobalSearchBar.tsx` — Expanding inline `TopBar` search capsule (`Ctrl+K`/`Cmd+K`, 150ms debounce, clear button) with viewport-clamped zero-blur Portal Bento dropdown, recent visits empty state, highlighted matches, `.workspace-glow-row` active glow, and full keyboard navigation.
+  - `src/features/links/` — UUID Cross-Linking & Custom Chips module:
+    - `editorHistoryStore.ts` — Session-persisted in-memory undo/redo history store (`note:<id>`, `agenda:<date>:<itemId>`, 30-snapshot cap, 600ms typing coalesce without coalescing `workspaceLink` changes, workspace-change reset, before-link-navigation save flusher registry, `event.code`-based `KeyZ`/`KeyY` ProseMirror `handleKeyDown` extension, and focus/dialog-guarded `useWindowEditorHistoryShortcuts` hook for unfocused post-navigation `Ctrl+Z`/`Ctrl+Y`/`Ctrl+Shift+Z`).
+    - `WorkspaceLinkExtension.ts` — Custom TipTap inline atomic node (`workspaceLink`) storing `{ targetType, targetId, label }` with single-transaction `insertWorkspaceLink`, `removeWorkspaceLinkAt`, and `unlinkWorkspaceLinkAt` commands.
+    - `WorkspaceLinkChip.tsx` — React NodeView and reusable `WorkspaceLinkChipBadge` rendering the 4 DESIGN.md Section 5 chip variants (`note`, `folder`, `mindmap`, `agenda`), live title tooltips, hover-revealed 1-click **`×`** button (defaults to plain-text unlink `Düz metne çevir` on TipTap chips, `Bağlantıyı kaldır` on Mind Map attachments), right-click Turkish context menu (`Bağlantıyı kaldır` / `Düz metne çevir`) on TipTap chips, before-navigation pending-save flush, and `"Silinmiş öğe"` muted fallback.
+    - `LinkTargetPickerContent.tsx` — Fast Turkish search popover (`variant="palette" | "picker"`) across Notes, Folders, Mind Maps, and Monday-first Calendar date picker with single-line right-aligned metadata rows, `GG.AA.YYYY` / ISO date parsing, and `11px` keyboard hint footer.
+    - `LinkPickerTriggerButton.tsx` — Reusable toolbar `"Bağla"` button (`Ctrl+Shift+K`) with selection capture.
+    - `SelectionLinkBubbleMenu.tsx` — Portal-based floating BubbleMenu on text selection with `Ctrl+Shift+K` shortcut.
+    - `linkUtils.ts` & `index.ts` — Dynamic UUID target resolver, range insertion helper, and barrel exports.
+  - `src/features/notes/` — Notes, folders & tags feature module:
+    - `NotesView.tsx` — Editorial Bento notes workspace synced with `useNavigation`, portaling `NotesSidebar` into `BentoRightTopCard`, fallback `Etiketler & Araçlar` into `BentoRightBottomExtra`, ancestor folder expansion, and dialogs.
+    - `NotesSidebar.tsx` — Top-Right Bento Card (`Klasörler & Notlar`) with unified search bar + inline `Etiketler ▾` filter trigger, lavender-highlighted active tree rows, max 2 subtle `5px` direct tag dots (no inheritance), `highlightedFolderId` scroll/accent highlight, and folder/note actions.
+    - `NoteDetailView.tsx` — Editorial Bento note view portaling soft-green `✓ Kaydedildi`, `Klasöre Taşı`, and Delete into `TopBar`'s right capsule and pinned-header `+ Etiket` + fixed 2-column × 3-row scrollable tag grid (`max-h-[96px]`) into `BentoRightBottomExtra`, pairing the left vertical `EditorToolbar` strip with the center `rounded-2xl` reading card (clean folder label, `Newsreader` title, and quiet Turkish timestamp flowing directly into keyed `NoteDocumentEditor` without inline tag row or divider bar, plus external sync conflict guard).
+    - `editor/` — TipTap v3 rich text editor module:
+      - `editorConfig.ts` — Strict px font-size steps (`12..36`), 7 theme-aware color presets, and TipTap JSON document normalizer.
+      - `extensions/FontSize.ts` — Custom TipTap `textStyle` attribute extension with `setFontSize` / `unsetFontSize` commands.
+      - `extensions/FormattingShortcuts.ts` — Reliable `Ctrl+B` / `Ctrl+I` (Turkish Q `KeyI`/`ı` safe) / `Ctrl+U` shortcuts for Note and Agenda editors.
+      - `extensions/ListBehavior.ts` — Custom keyboard shortcuts for `Tab` indent, `Shift+Tab` outdent, and `Enter`/`Backspace` exit on empty list items.
+      - `EditorToolbar.tsx` — Sleek `46px`-wide vertical floating action strip (`rounded-2xl`) using `useEditorState` + `useSessionHistoryAvailability` with native+session Undo/Redo, vertical `- 16 +` font size stepper, `B`/`I`/`U`/`S`, 7-color popover, alignment, bullet/numbered lists, vertical `Bağla` cross-link popover, and `Editoryal` / `Modern` body font toggle.
+      - `useNoteEditor.ts` — `useEditor` hook wiring StarterKit, Underline, TextStyle, Color, FontSize, TextAlign, ListBehavior, `FormattingShortcuts`, session-persisted `editorHistoryStore` shortcuts/recording, and `WorkspaceLink`.
+      - `NoteEditorSurface.tsx` — Editor surface wrapper with empty-state tracking, `data-note-font` editorial body support, click-to-focus handling, and `SelectionLinkBubbleMenu`.
+      - `index.ts` — Barrel exports for editor components, hook, and config helpers.
+    - `TagManagerDialog.tsx` — Borderless tonal dialog (`30px–32px` controls) to create/edit/delete named tags with 7 curated theme-aware colors.
+    - `TagPickerPopover.tsx` & `TagAssignmentDialog.tsx` — Pinned `+ Etiket` trigger (`.workspace-glow-pill`) opening a Radix Portal autocomplete popover (`side="top"`, `align="end"`, `collisionPadding={12}`, `z-50`, solid `bg-popover`, `Enter` creates & attaches immediately without clipping) and tag assignment dialog for notes and folders.
+    - `TagPill.tsx` & `tagColors.ts` — Fixed-height (`28px`) soft-washed rounded `#etiket` pill with `min-w-0 truncate`, tooltip title, hover-revealed `×` remove button, and CSS variable mappings.
+    - `NamePromptDialog.tsx` & `DeleteConfirmDialog.tsx` — Turkish folder/note naming (`32px` / `13px` tonal controls) and cascade delete confirmation dialogs.
+    - `treeUtils.ts` — Turkish-aware tree builder, strict no-inheritance filter, breadcrumb, `getFolderAncestorIds`, and folder picker helpers.
+  - `src/features/agenda/` — Unified Agenda & Calendar feature module backed by `agenda/<YYYY-MM-DD>.json`:
+    - `dateUtils.ts` — Zero-dependency Turkish calendar & date helpers (Monday-first `Pzt–Paz`, Turkish months/days, ISO week, month grid cells, `GG.AA.YYYY` / `GG.AA.YYYY SS:DD` formatters, and `parseTurkishOrIsoDateInput`).
+    - `agendaUtils.ts` — Agenda item type metadata (`Etkinlik`, `Görev`, `Günlük Not`), default visibility rules, deterministic sorting, and TipTap/`workspaceLink` plain-text excerpt helper.
+    - `useAgendaData.ts` — Range loader, external sync guard (`syncVersion` / `mtime` check), and state-synchronized CRUD/batch-visibility hook.
+    - `AgendaRichEditor.tsx` — Borderless TipTap inline writing surface (`Detay ekle...`) with `WorkspaceLink`, `SelectionLinkBubbleMenu`, and focus/picker-persistent borderless mini formatting bar (`onMouseDown` focus guard, selection snapshot capture/restore via `setTextSelection`, and pinned `Bağla` popover) for agenda item `contentJson`.
+    - `QuickAddBar.tsx` — Single-line tonal composer bar (`rounded-xl`) with compact type dropdown (`• Görev ▾`), Enter-to-submit input (`↵` hint), and quiet clock/calendar icon triggers.
+    - `AgendaItemRow.tsx` — Borderless divider-separated daily agenda row with leading-icon type indicator, direct inline title editing when expanded (no duplicate input), borderless detail editor, quiet bottom ghost actions (`Görev ▾`, `Saat ekle`, `Takvimde`), task completion checkbox, delete confirmation, and non-clobbering debounced saves.
+    - `CalendarVisibilityPanel.tsx` — Top-Right Bento Card (`Takvim Görünürlük Listesi` + lavender `X/Y` badge + `Tümü · Gizle · Varsayılan` batch actions) with clean divider-separated rows and eye (`Eye`/`EyeOff`) toggle buttons.
+    - `DailyAgendaView.tsx`, `WeeklyAgendaView.tsx`, `MonthlyAgendaView.tsx` — Editorial Bento Günlük (synchronized type filter pills, inline composer, divider-separated rows), Haftalık (7-column tonal strips with hidden-item switch), and Aylık (calendar grid + day preview pane) views.
+    - `AgendaView.tsx` — Editorial Bento agenda workspace synced with `useNavigation`, portaling `< Bugün >` stepper into `TopBar`'s right capsule and `CalendarVisibilityPanel` into `BentoRightTopCard`, pairing the left vertical view/type-filter strip with the center `Newsreader`-headed bento card.
+    - `index.ts` — Barrel exports for `AgendaView` and `AgendaViewMode`.
+  - `src/features/mindmap/` — Mind Map Engine (`@xyflow/react` + `dagre`) backed by `mindmaps/<uuid>.json`:
+    - `mindmapUtils.ts` — Pure React Flow ↔ storage mappers, 280-char clamping, edge style presets, and node/edge factories.
+    - `layoutUtils.ts` — `dagre` auto-layout (`LR` / `TB`) preserving all node data and edge styles.
+    - `MindMapNodeContext.tsx` — Action context with `useSyncExternalStore`-based `useIsNodeEditing` hook keeping `WorkspaceMindNode` memoized across single-node edits.
+    - `mindMapHistoryStore.ts` — Module-level session-persisted Mind Map undo/redo store (`Map<mapId, { past, future }>`, 30-snapshot cap, cleared only on `workspacePath` change/delete/external reload, strips transient `selected`/`dragging`/`resizing` flags, `useSyncExternalStore`-backed `useMindMapHistory` hook, and drag position change detection).
+    - `WorkspaceMindNode.tsx` — Lightweight matte slate `rounded-xl` node (`px-4 py-3`, calm lavender selection border + soft ring, hover-revealed handles, 280-char limit, `>220` tabular counter, 4 loose handles, propagation/focus-guarded inline action row `Bağla` with `isLinkPickerOpen` blur guard & draft/selection preservation, edit, `+`, delete, and Phase 5 `WorkspaceLinkChipBadge` attachments with always-available hover `×` 1-click removal).
+    - `EdgeInspectorPanel.tsx` — Propagation-guarded contextual right-side drawer inspector with borderless tonal segmented controls for edge type (`Kıvrımlı`, `Köşeli`, `Düz`), line style (`Düz`, `Kesikli`), and short label.
+    - `MindMapSidebar.tsx` — Top-Right Bento Card (`Zihin Haritaları`) with `+` button, search input, and lavender-highlighted active map row.
+    - `MindMapCanvas.tsx` — Editorial Bento React Flow canvas with `onlyRenderVisibleElements`, portaling `<Harita> · Kaydedildi` into `TopBar`'s right capsule, pairing a `46px` left vertical floating strip (Undo/Redo, `+ Düğüm Ekle`, `Yatay Hizala`, `Dikey Hizala`, Zoom/Fit) with the center dotted-grid bento canvas, external sync conflict guard, session-persisted 30-step undo/redo (`window` `Ctrl+Z`/`Ctrl+Y`/`Ctrl+Shift+Z` with `event.code` + editable/dialog/load guards and multi-node selection drag capture), selection-safe 500ms debounced auto-save with unmount & Tauri close flush, and keyboard shortcuts (`Tab`/`Enter`/`Escape`).
+    - `MindMapView.tsx` & `index.ts` — Top-level mind map workspace synced with `useNavigation`, portaling `MindMapSidebar` into `BentoRightTopCard`, and deleted-item fallback.
+  - `src-tauri/` — Tauri v2 Rust backend (`Cargo.toml`, `src/lib.rs`) with `dialog`, `fs`, and `persisted-scope` plugins, `capabilities/default.json` FS (`fs:allow-stat` dahil)/dialog/`core:window:allow-destroy` permissions, and `tauri.conf.json` (`Çalışma Alanı` desktop window config).

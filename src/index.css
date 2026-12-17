@@ -1,0 +1,1453 @@
+@import "tailwindcss";
+@source not "../backups";
+@import "@xyflow/react/dist/style.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-editorial: "Newsreader Variable", "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-bento-panel: var(--bento-panel);
+  --color-bento-canvas: var(--bento-canvas);
+  --color-bento-card: var(--bento-card);
+  --color-bento-primary: var(--bento-primary);
+  --color-bento-border: var(--bento-border);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-secondary-accent: var(--secondary-accent);
+  --color-rail: var(--rail);
+  --color-drawer: var(--drawer);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+}
+
+:root {
+  color-scheme: light;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --radius: 0.375rem;
+
+  /* Dynamic Bento Card Translucency (Default: vivid — Belirgin) */
+  --panel-alpha: 0.58;
+  --canvas-alpha: 0.68;
+  --bento-panel: rgba(var(--panel-rgb), var(--panel-alpha));
+  --bento-canvas: rgba(var(--canvas-rgb), var(--canvas-alpha));
+  --bento-card: var(--bento-panel);
+  --bento-primary: var(--bento-canvas);
+
+  /* Light Base (Parşömen & Ardıç — Warm Candle-Cream & Deep Juniper) */
+  --background: #f1ecdb;
+  --foreground: #292f17;
+  --panel-rgb: 248, 244, 232;
+  --canvas-rgb: 253, 251, 244;
+  --bento-border: rgba(41, 47, 23, 0.1);
+  --primary: #7e2625;
+  --primary-foreground: #faf7ee;
+  --glow-rgb: 188, 66, 64;
+  --secondary-accent: #868859;
+  --accent-soft: color-mix(in srgb, var(--primary) 13%, transparent);
+  --accent-border: color-mix(in srgb, var(--primary) 38%, transparent);
+  --mindmap-dot: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --mindmap-edge: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+
+  /* Zero-Blur Pre-Feathered Organic Aurora Halos — Parşömen & Ardıç */
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(134, 136, 89, 0.28) 0%,
+    rgba(134, 136, 89, 0.13) 38%,
+    rgba(134, 136, 89, 0.03) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(156, 68, 66, 0.2) 0%,
+    rgba(156, 68, 66, 0.09) 40%,
+    rgba(156, 68, 66, 0.02) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(198, 158, 90, 0.24) 0%,
+    rgba(198, 158, 90, 0.1) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(112, 120, 82, 0.18) 0%,
+    rgba(112, 120, 82, 0.06) 45%,
+    transparent 75%
+  );
+  --ambient-halo-1: var(--halo-1);
+  --ambient-halo-2: var(--halo-2);
+  --ambient-halo-3: var(--halo-3);
+  --ambient-halo-4: var(--halo-4);
+
+  --rail: #f7f3e6;
+  --drawer: #f7f3e6;
+  --surface-elevated: #fcf9f0;
+  --sidebar: #f7f3e6;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--bento-border);
+  --sidebar-ring: var(--primary);
+
+  --card: #fcf9f0;
+  --card-foreground: var(--foreground);
+  --popover: #fcf9f0;
+  --popover-foreground: var(--foreground);
+  --secondary: #f5f0e1;
+  --secondary-foreground: var(--foreground);
+  --muted: #e8e1cc;
+  --muted-foreground: #5c5e49;
+  --subtle-foreground: #85846e;
+  --accent: rgba(41, 47, 23, 0.06);
+  --accent-foreground: var(--foreground);
+
+  --destructive: #b42318;
+  --destructive-foreground: #faf7ee;
+
+  --border: var(--bento-border);
+  --input: rgba(41, 47, 23, 0.13);
+  --ring: var(--accent-border);
+
+  /* Editor Semantic Text Colors — Parchment Light */
+  --editor-text-default: var(--foreground);
+  --editor-text-red: #a92b2b;
+  --editor-text-amber: #9c5a0b;
+  --editor-text-green: #24683b;
+  --editor-text-blue: #2d539e;
+  --editor-text-purple: #6e2c9e;
+  --editor-text-muted: var(--muted-foreground);
+
+  /* Cross-Link Chip Tokens — Light */
+  --chip-note-bg: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --chip-note-hover-bg: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-note-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-folder-bg: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --chip-folder-hover-bg: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-folder-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-mindmap-border: color-mix(in srgb, var(--foreground) 18%, transparent);
+  --chip-mindmap-hover-bg: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --chip-agenda-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --chip-agenda-hover-bg: color-mix(in srgb, var(--primary) 19%, transparent);
+  --chip-agenda-border: transparent;
+  --chip-agenda-text: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+
+  /* Tag Colors (7 Theme-Aware Soft-Washed Presets — Borderless) — Parchment Light */
+  --tag-default-text: color-mix(in srgb, var(--foreground) 85%, var(--muted-foreground));
+  --tag-default-bg: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --tag-default-border: transparent;
+  --tag-default-dot: var(--muted-foreground);
+
+  --tag-red-text: #9f2525;
+  --tag-red-bg: rgba(169, 43, 43, 0.11);
+  --tag-red-border: transparent;
+  --tag-red-dot: #b42c2c;
+
+  --tag-amber-text: #945308;
+  --tag-amber-bg: rgba(180, 108, 16, 0.13);
+  --tag-amber-border: transparent;
+  --tag-amber-dot: #b97010;
+
+  --tag-green-text: #226438;
+  --tag-green-bg: rgba(36, 104, 59, 0.11);
+  --tag-green-border: transparent;
+  --tag-green-dot: #2d7d48;
+
+  --tag-blue-text: #284b92;
+  --tag-blue-bg: rgba(45, 83, 158, 0.11);
+  --tag-blue-border: transparent;
+  --tag-blue-dot: #3862b4;
+
+  --tag-purple-text: #652793;
+  --tag-purple-bg: rgba(110, 44, 158, 0.11);
+  --tag-purple-border: transparent;
+  --tag-purple-dot: #7d36b2;
+
+  --tag-muted-text: var(--muted-foreground);
+  --tag-muted-bg: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+  --tag-muted-border: transparent;
+  --tag-muted-dot: var(--subtle-foreground);
+
+  /* Scrollbars — Light */
+  --scrollbar-track: #ebe4cf;
+  --scrollbar-thumb: #c9bfa4;
+
+  accent-color: var(--primary);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+/* Shared Dark Polarity Base + Theme 1 Default: Editoryal Gece */
+.dark {
+  color-scheme: dark;
+
+  --background: #16181d;
+  --foreground: #e4e7ee;
+  --panel-rgb: 25, 28, 36;
+  --canvas-rgb: 31, 35, 44;
+  --bento-border: rgba(228, 231, 238, 0.08);
+  --primary: #7e82d4;
+  --primary-foreground: #ffffff;
+  --glow-rgb: 168, 174, 255;
+  --secondary-accent: #d8885e;
+  --accent-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+  --accent-border: color-mix(in srgb, var(--primary) 45%, transparent);
+  --mindmap-dot: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --mindmap-edge: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(126, 130, 212, 0.4) 0%,
+    rgba(126, 130, 212, 0.19) 38%,
+    rgba(126, 130, 212, 0.05) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(216, 136, 94, 0.36) 0%,
+    rgba(216, 136, 94, 0.16) 40%,
+    rgba(216, 136, 94, 0.04) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(92, 110, 214, 0.32) 0%,
+    rgba(92, 110, 214, 0.13) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(176, 108, 164, 0.26) 0%,
+    rgba(176, 108, 164, 0.09) 45%,
+    transparent 75%
+  );
+
+  --rail: #1e2129;
+  --drawer: #1e2129;
+  --surface-elevated: #252933;
+  --sidebar: #1e2129;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--bento-border);
+  --sidebar-ring: var(--primary);
+
+  --card: #252933;
+  --card-foreground: var(--foreground);
+  --popover: #252933;
+  --popover-foreground: var(--foreground);
+  --secondary: #1e2129;
+  --secondary-foreground: var(--foreground);
+  --muted: #1e2129;
+  --muted-foreground: #9ca3af;
+  --subtle-foreground: #6b7280;
+  --accent: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --accent-foreground: var(--foreground);
+
+  --destructive: #ef4444;
+  --destructive-foreground: #f4f4f6;
+
+  --border: var(--bento-border);
+  --input: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --ring: var(--accent-border);
+
+  /* Editor Semantic Text Colors — Dark Harmonized */
+  --editor-text-default: var(--foreground);
+  --editor-text-red: #f87171;
+  --editor-text-amber: #fbbf24;
+  --editor-text-green: #5ee08d;
+  --editor-text-blue: #7eb3fa;
+  --editor-text-purple: #c792fa;
+  --editor-text-muted: var(--muted-foreground);
+
+  /* Cross-Link Chip Tokens — Dark Harmonized */
+  --chip-note-bg: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --chip-note-hover-bg: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --chip-note-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-folder-bg: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --chip-folder-hover-bg: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --chip-folder-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --chip-mindmap-border: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --chip-mindmap-hover-bg: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --chip-agenda-bg: color-mix(in srgb, var(--primary) 16%, transparent);
+  --chip-agenda-hover-bg: color-mix(in srgb, var(--primary) 24%, transparent);
+  --chip-agenda-border: transparent;
+  --chip-agenda-text: color-mix(in srgb, var(--primary) 72%, var(--foreground));
+
+  /* Tag Colors (7 Theme-Aware Soft-Washed Presets) — Dark Harmonized */
+  --tag-default-text: color-mix(in srgb, var(--foreground) 88%, var(--muted-foreground));
+  --tag-default-bg: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --tag-default-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --tag-default-dot: var(--muted-foreground);
+
+  --tag-red-text: #fca5a5;
+  --tag-red-bg: rgba(248, 113, 113, 0.14);
+  --tag-red-border: rgba(248, 113, 113, 0.2);
+  --tag-red-dot: #f87171;
+
+  --tag-amber-text: #fcd34d;
+  --tag-amber-bg: rgba(251, 191, 36, 0.14);
+  --tag-amber-border: rgba(251, 191, 36, 0.2);
+  --tag-amber-dot: #fbbf24;
+
+  --tag-green-text: #86efac;
+  --tag-green-bg: rgba(94, 224, 141, 0.13);
+  --tag-green-border: rgba(94, 224, 141, 0.2);
+  --tag-green-dot: #5ee08d;
+
+  --tag-blue-text: #a5ccff;
+  --tag-blue-bg: rgba(126, 179, 250, 0.16);
+  --tag-blue-border: rgba(126, 179, 250, 0.24);
+  --tag-blue-dot: #7eb3fa;
+
+  --tag-purple-text: #dcb6ff;
+  --tag-purple-bg: rgba(199, 146, 250, 0.14);
+  --tag-purple-border: rgba(199, 146, 250, 0.22);
+  --tag-purple-dot: #c792fa;
+
+  --tag-muted-text: var(--muted-foreground);
+  --tag-muted-bg: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
+  --tag-muted-border: color-mix(in srgb, var(--muted-foreground) 19%, transparent);
+  --tag-muted-dot: var(--subtle-foreground);
+
+  /* Scrollbars — Dark */
+  --scrollbar-track: #16181d;
+  --scrollbar-thumb: #333847;
+}
+
+/* ============================================================================
+   9 CURATED ATMOSPHERIC THEME PACKS (data-theme on <html>)
+   ============================================================================ */
+
+/* 1. Editoryal Gece (Dark, Default) */
+:root[data-theme="editorial-night"] {
+  --background: #16181d;
+  --foreground: #e4e7ee;
+  --panel-rgb: 25, 28, 36;
+  --canvas-rgb: 31, 35, 44;
+  --bento-border: rgba(228, 231, 238, 0.08);
+  --primary: #7e82d4;
+  --primary-foreground: #ffffff;
+  --glow-rgb: 168, 174, 255;
+  --secondary-accent: #d8885e;
+  --rail: #1e2129;
+  --drawer: #1e2129;
+  --surface-elevated: #252933;
+  --sidebar: #1e2129;
+  --card: #252933;
+  --popover: #252933;
+  --secondary: #1e2129;
+  --muted: #1e2129;
+  --muted-foreground: #9ca3af;
+  --subtle-foreground: #6b7280;
+  --scrollbar-track: #16181d;
+  --scrollbar-thumb: #333847;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(126, 130, 212, 0.4) 0%,
+    rgba(126, 130, 212, 0.19) 38%,
+    rgba(126, 130, 212, 0.05) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(216, 136, 94, 0.36) 0%,
+    rgba(216, 136, 94, 0.16) 40%,
+    rgba(216, 136, 94, 0.04) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(92, 110, 214, 0.32) 0%,
+    rgba(92, 110, 214, 0.13) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(176, 108, 164, 0.26) 0%,
+    rgba(176, 108, 164, 0.09) 45%,
+    transparent 75%
+  );
+}
+
+/* 2. Kızıl Ay (Dark — Burgundy-Slate, Terracotta, Crimson & Night-Navy) */
+:root[data-theme="bloody-moon"] {
+  --background: #151116;
+  --foreground: #efe6e2;
+  --panel-rgb: 28, 22, 29;
+  --canvas-rgb: 35, 28, 37;
+  --bento-border: rgba(239, 224, 216, 0.11);
+  --primary: #ce8054;
+  --primary-foreground: #1a1114;
+  --glow-rgb: 255, 172, 124;
+  --secondary-accent: #b35340;
+  --rail: #201a22;
+  --drawer: #201a22;
+  --surface-elevated: #29212c;
+  --sidebar: #201a22;
+  --card: #29212c;
+  --popover: #29212c;
+  --secondary: #201a22;
+  --muted: #201a22;
+  --muted-foreground: #b4a2a5;
+  --subtle-foreground: #826f75;
+  --scrollbar-track: #151116;
+  --scrollbar-thumb: #3e313d;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(206, 128, 84, 0.4) 0%,
+    rgba(206, 128, 84, 0.18) 38%,
+    rgba(206, 128, 84, 0.04) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(179, 83, 64, 0.38) 0%,
+    rgba(179, 83, 64, 0.17) 40%,
+    rgba(179, 83, 64, 0.04) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(48, 78, 108, 0.44) 0%,
+    rgba(35, 51, 66, 0.22) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(146, 70, 106, 0.3) 0%,
+    rgba(146, 70, 106, 0.11) 45%,
+    transparent 75%
+  );
+}
+
+/* 3. Derin Orman (Dark — Deep Forest, Asparagus-Sage, Fern & Mindaro-Lime) */
+:root[data-theme="deep-forest"] {
+  --background: #0f1910;
+  --foreground: #e6efe4;
+  --panel-rgb: 20, 32, 22;
+  --canvas-rgb: 26, 40, 28;
+  --bento-border: rgba(228, 235, 198, 0.08);
+  --primary: #8da750;
+  --primary-foreground: #0e180f;
+  --glow-rgb: 194, 228, 120;
+  --secondary-accent: #537b2f;
+  --rail: #172519;
+  --drawer: #172519;
+  --surface-elevated: #1f3021;
+  --sidebar: #172519;
+  --card: #1f3021;
+  --popover: #1f3021;
+  --secondary: #172519;
+  --muted: #172519;
+  --muted-foreground: #9db09c;
+  --subtle-foreground: #6c806d;
+  --scrollbar-track: #0f1910;
+  --scrollbar-thumb: #2c432e;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(83, 123, 47, 0.44) 0%,
+    rgba(83, 123, 47, 0.21) 38%,
+    rgba(83, 123, 47, 0.05) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(228, 235, 156, 0.28) 0%,
+    rgba(228, 235, 156, 0.12) 40%,
+    rgba(228, 235, 156, 0.03) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(36, 98, 70, 0.38) 0%,
+    rgba(36, 98, 70, 0.16) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(141, 167, 80, 0.3) 0%,
+    rgba(141, 167, 80, 0.11) 45%,
+    transparent 75%
+  );
+}
+
+/* 4. Nilüfer Bahçesi (Dark — Deep Lagoon-Petrol, Turquoise, Lotus-Pink & Olive) */
+:root[data-theme="lillypad-garden"] {
+  --background: #0b1b20;
+  --foreground: #e3f1f4;
+  --panel-rgb: 14, 34, 41;
+  --canvas-rgb: 19, 43, 51;
+  --bento-border: rgba(210, 241, 246, 0.11);
+  --primary: #1cb6bb;
+  --primary-foreground: #07161a;
+  --glow-rgb: 94, 240, 245;
+  --secondary-accent: #e9409b;
+  --rail: #112830;
+  --drawer: #112830;
+  --surface-elevated: #17333d;
+  --sidebar: #112830;
+  --card: #17333d;
+  --popover: #17333d;
+  --secondary: #112830;
+  --muted: #112830;
+  --muted-foreground: #93b3bc;
+  --subtle-foreground: #62848e;
+  --scrollbar-track: #0b1b20;
+  --scrollbar-thumb: #244a56;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(28, 182, 187, 0.38) 0%,
+    rgba(28, 182, 187, 0.18) 38%,
+    rgba(28, 182, 187, 0.04) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(233, 64, 155, 0.32) 0%,
+    rgba(233, 64, 155, 0.14) 40%,
+    rgba(233, 64, 155, 0.03) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(139, 146, 10, 0.32) 0%,
+    rgba(139, 146, 10, 0.13) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(20, 120, 138, 0.34) 0%,
+    rgba(20, 120, 138, 0.13) 45%,
+    transparent 75%
+  );
+}
+
+/* 5. Parşömen & Ardıç (Light — Warm Candle-Cream, Juniper Ink, Crimson & Sage) */
+:root[data-theme="parchment"] {
+  color-scheme: light;
+  --background: #f1ecdb;
+  --foreground: #292f17;
+  --panel-rgb: 248, 244, 232;
+  --canvas-rgb: 253, 251, 244;
+  --bento-border: rgba(41, 47, 23, 0.1);
+  --primary: #7e2625;
+  --primary-foreground: #faf7ee;
+  --glow-rgb: 188, 66, 64;
+  --secondary-accent: #868859;
+  --rail: #f7f3e6;
+  --drawer: #f7f3e6;
+  --surface-elevated: #fcf9f0;
+  --sidebar: #f7f3e6;
+  --card: #fcf9f0;
+  --popover: #fcf9f0;
+  --secondary: #f5f0e1;
+  --muted: #e8e1cc;
+  --muted-foreground: #5c5e49;
+  --subtle-foreground: #85846e;
+  --scrollbar-track: #ebe4cf;
+  --scrollbar-thumb: #c9bfa4;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(134, 136, 89, 0.28) 0%,
+    rgba(134, 136, 89, 0.13) 38%,
+    rgba(134, 136, 89, 0.03) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(156, 68, 66, 0.2) 0%,
+    rgba(156, 68, 66, 0.09) 40%,
+    rgba(156, 68, 66, 0.02) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(198, 158, 90, 0.24) 0%,
+    rgba(198, 158, 90, 0.1) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(112, 120, 82, 0.18) 0%,
+    rgba(112, 120, 82, 0.06) 45%,
+    transparent 75%
+  );
+}
+
+/* 6. Gece & Gül Kurusu (Dark — Deep Navy, Dusty-Rose, Warm Ochre & Mist-Slate) */
+:root[data-theme="dusty-navy"] {
+  --background: #131a26;
+  --foreground: #e6ecf2;
+  --panel-rgb: 24, 33, 47;
+  --canvas-rgb: 30, 41, 58;
+  --bento-border: rgba(218, 229, 240, 0.09);
+  --primary: #db8084;
+  --primary-foreground: #18131a;
+  --glow-rgb: 255, 174, 178;
+  --secondary-accent: #e4a93c;
+  --rail: #1b2535;
+  --drawer: #1b2535;
+  --surface-elevated: #233044;
+  --sidebar: #1b2535;
+  --card: #233044;
+  --popover: #233044;
+  --secondary: #1b2535;
+  --muted: #1b2535;
+  --muted-foreground: #9eb0c1;
+  --subtle-foreground: #6d8094;
+  --scrollbar-track: #131a26;
+  --scrollbar-thumb: #31425b;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(219, 128, 132, 0.38) 0%,
+    rgba(219, 128, 132, 0.18) 38%,
+    rgba(219, 128, 132, 0.04) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(228, 169, 60, 0.34) 0%,
+    rgba(228, 169, 60, 0.15) 40%,
+    rgba(228, 169, 60, 0.03) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(120, 148, 178, 0.34) 0%,
+    rgba(120, 148, 178, 0.14) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(64, 96, 152, 0.34) 0%,
+    rgba(64, 96, 152, 0.13) 45%,
+    transparent 75%
+  );
+}
+
+/* 7. Kuzey Işıkları (Dark — Polar-Indigo, Aurora-Green, Boreal-Teal & Cosmic-Violet) */
+:root[data-theme="aurora-borealis"] {
+  --background: #0f172a;
+  --foreground: #e5eef7;
+  --panel-rgb: 20, 30, 52;
+  --canvas-rgb: 26, 38, 64;
+  --bento-border: rgba(220, 236, 250, 0.09);
+  --primary: #79d695;
+  --primary-foreground: #0b1a16;
+  --glow-rgb: 156, 255, 190;
+  --secondary-accent: #317f82;
+  --rail: #17233b;
+  --drawer: #17233b;
+  --surface-elevated: #1f2e4c;
+  --sidebar: #17233b;
+  --card: #1f2e4c;
+  --popover: #1f2e4c;
+  --secondary: #17233b;
+  --muted: #17233b;
+  --muted-foreground: #99acc4;
+  --subtle-foreground: #697e99;
+  --scrollbar-track: #0f172a;
+  --scrollbar-thumb: #2b3f66;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(121, 214, 149, 0.38) 0%,
+    rgba(121, 214, 149, 0.18) 38%,
+    rgba(121, 214, 149, 0.04) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(49, 127, 130, 0.4) 0%,
+    rgba(49, 127, 130, 0.18) 40%,
+    rgba(49, 127, 130, 0.04) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(159, 114, 189, 0.36) 0%,
+    rgba(159, 114, 189, 0.15) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(103, 137, 193, 0.34) 0%,
+    rgba(103, 137, 193, 0.13) 45%,
+    transparent 75%
+  );
+}
+
+/* 8. Ametist Mermer (Dark — Deep Indigo-Plum, Amethyst, Periwinkle & Champagne-Gold) */
+:root[data-theme="amethyst-marble"] {
+  --background: #161229;
+  --foreground: #eceaf6;
+  --panel-rgb: 28, 24, 50;
+  --canvas-rgb: 35, 30, 61;
+  --bento-border: rgba(236, 232, 248, 0.07);
+  --primary: #9475bf;
+  --primary-foreground: #140f22;
+  --glow-rgb: 202, 168, 255;
+  --secondary-accent: #f2e1ae;
+  --rail: #201b38;
+  --drawer: #201b38;
+  --surface-elevated: #292347;
+  --sidebar: #201b38;
+  --card: #292347;
+  --popover: #292347;
+  --secondary: #201b38;
+  --muted: #201b38;
+  --muted-foreground: #aca5c4;
+  --subtle-foreground: #7a7296;
+  --scrollbar-track: #161229;
+  --scrollbar-thumb: #3c3463;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(148, 117, 191, 0.4) 0%,
+    rgba(148, 117, 191, 0.19) 38%,
+    rgba(148, 117, 191, 0.05) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(101, 126, 190, 0.36) 0%,
+    rgba(101, 126, 190, 0.16) 40%,
+    rgba(101, 126, 190, 0.04) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(242, 225, 174, 0.26) 0%,
+    rgba(242, 225, 174, 0.11) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(130, 88, 186, 0.3) 0%,
+    rgba(130, 88, 186, 0.11) 45%,
+    transparent 75%
+  );
+}
+
+/* 9. Kachi Çivit & Gelincik (Dark — Dark Plum-Indigo, Valiant-Poppy, Peach & Dried-Herb) */
+:root[data-theme="kachi-poppy"] {
+  --background: #1a1622;
+  --foreground: #efeaef;
+  --panel-rgb: 33, 28, 43;
+  --canvas-rgb: 41, 35, 53;
+  --bento-border: rgba(239, 232, 236, 0.1);
+  --primary: #cf4a4d;
+  --primary-foreground: #fff8f6;
+  --glow-rgb: 255, 124, 128;
+  --secondary-accent: #ffa67a;
+  --rail: #241f2f;
+  --drawer: #241f2f;
+  --surface-elevated: #2e283c;
+  --sidebar: #241f2f;
+  --card: #2e283c;
+  --popover: #2e283c;
+  --secondary: #241f2f;
+  --muted: #241f2f;
+  --muted-foreground: #b1a6b3;
+  --subtle-foreground: #807585;
+  --scrollbar-track: #1a1622;
+  --scrollbar-thumb: #433a55;
+  --halo-1: radial-gradient(
+    ellipse 68% 52% at 38% 46%,
+    rgba(207, 74, 77, 0.38) 0%,
+    rgba(207, 74, 77, 0.18) 38%,
+    rgba(207, 74, 77, 0.04) 64%,
+    transparent 78%
+  );
+  --halo-2: radial-gradient(
+    ellipse 64% 58% at 62% 54%,
+    rgba(255, 166, 122, 0.34) 0%,
+    rgba(255, 166, 122, 0.15) 40%,
+    rgba(255, 166, 122, 0.03) 65%,
+    transparent 78%
+  );
+  --halo-3: radial-gradient(
+    ellipse 70% 50% at 45% 40%,
+    rgba(129, 121, 101, 0.34) 0%,
+    rgba(129, 121, 101, 0.14) 42%,
+    transparent 76%
+  );
+  --halo-4: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgba(124, 92, 168, 0.3) 0%,
+    rgba(124, 92, 168, 0.11) 45%,
+    transparent 75%
+  );
+}
+
+/* Card Translucency Presets (Belirgin / Dengeli / Mat) — dynamically combined with --panel-rgb & --canvas-rgb */
+:root[data-card-translucency="vivid"] {
+  --panel-alpha: 0.58;
+  --canvas-alpha: 0.68;
+}
+
+:root[data-card-translucency="balanced"] {
+  --panel-alpha: 0.72;
+  --canvas-alpha: 0.8;
+}
+
+:root[data-card-translucency="matte"] {
+  --panel-alpha: 0.88;
+  --canvas-alpha: 0.92;
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html,
+  body {
+    background-color: var(--background);
+  }
+
+  body {
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+/* TipTap Rich Text Editor */
+.tiptap-editor {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--editor-text-default);
+  word-break: break-word;
+  min-height: 240px;
+}
+
+.tiptap-editor-wrapper[data-note-font="editorial"] .tiptap-editor {
+  font-family: var(--font-editorial);
+}
+
+.tiptap-editor p,
+.tiptap-editor li,
+.tiptap-editor span {
+  line-height: 1.55;
+}
+
+.tiptap-editor p {
+  margin: 0.25em 0;
+}
+
+.tiptap-editor > *:first-child {
+  margin-top: 0;
+}
+
+.tiptap-editor > *:last-child {
+  margin-bottom: 0;
+}
+
+.tiptap-editor h1,
+.tiptap-editor h2,
+.tiptap-editor h3 {
+  font-family: var(--font-editorial);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 0.75em 0 0.25em;
+}
+
+.tiptap-editor h1 {
+  font-size: 1.5em;
+}
+
+.tiptap-editor h2 {
+  font-size: 1.25em;
+}
+
+.tiptap-editor h3 {
+  font-size: 1.125em;
+}
+
+/* Restore list markers stripped by Tailwind v4 Preflight */
+.tiptap-editor ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.35em 0;
+}
+
+.tiptap-editor ul ul {
+  list-style-type: circle;
+  margin: 0.15em 0;
+}
+
+.tiptap-editor ul ul ul {
+  list-style-type: square;
+}
+
+.tiptap-editor ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.35em 0;
+}
+
+.tiptap-editor ol ol {
+  list-style-type: lower-alpha;
+  margin: 0.15em 0;
+}
+
+.tiptap-editor ol ol ol {
+  list-style-type: lower-roman;
+}
+
+.tiptap-editor li {
+  margin: 0.15em 0;
+}
+
+.tiptap-editor li > p {
+  margin: 0;
+}
+
+.tiptap-editor li::marker {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.tiptap-editor strong {
+  font-weight: 600;
+}
+
+.tiptap-editor em {
+  font-style: italic;
+}
+
+.tiptap-editor u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tiptap-editor s {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.tiptap-editor blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 0.875rem;
+  margin: 0.5em 0;
+  color: var(--muted-foreground);
+}
+
+.tiptap-editor code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.875em;
+  background-color: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.35em;
+}
+
+.tiptap-editor pre {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.875em;
+  background-color: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  margin: 0.5em 0;
+  overflow-x: auto;
+}
+
+.tiptap-editor pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.tiptap-editor hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1em 0;
+}
+
+.tiptap-editor-wrapper[data-empty="true"] .tiptap-editor > p:first-child {
+  position: relative;
+}
+
+.tiptap-editor-wrapper[data-empty="true"] .tiptap-editor > p:first-child::before {
+  content: "Yazmaya başlayın...";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  color: var(--subtle-foreground);
+  pointer-events: none;
+}
+
+.tiptap-editor.tiptap-editor-compact {
+  font-size: 13.5px;
+  line-height: 1.55;
+  min-height: 44px;
+}
+
+.tiptap-editor-wrapper[data-compact="true"][data-empty="true"]
+  .tiptap-editor
+  > p:first-child::before {
+  content: "Detay ekle...";
+}
+
+/* Cross-Link Inline Chips (DESIGN.md Section 5) */
+.workspace-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-md);
+  padding: 0.125rem 0.375rem;
+  font-size: 13px;
+  line-height: 1.35;
+  vertical-align: baseline;
+  text-decoration: none;
+  color: var(--foreground);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.workspace-link-chip:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.workspace-link-chip--note {
+  background-color: var(--chip-note-bg);
+  border: 1px solid var(--chip-note-border);
+}
+
+.workspace-link-chip--note:hover {
+  background-color: var(--chip-note-hover-bg);
+}
+
+.workspace-link-chip--folder {
+  background-color: var(--chip-folder-bg);
+  border: 1px solid var(--chip-folder-border);
+  border-left: 2px solid var(--primary);
+}
+
+.workspace-link-chip--folder:hover {
+  background-color: var(--chip-folder-hover-bg);
+}
+
+.workspace-link-chip--mindmap {
+  background-color: transparent;
+  border: 1px dashed var(--chip-mindmap-border);
+}
+
+.workspace-link-chip--mindmap:hover {
+  background-color: var(--chip-mindmap-hover-bg);
+}
+
+.workspace-link-chip--agenda {
+  background-color: var(--chip-agenda-bg);
+  border: 1px solid var(--chip-agenda-border);
+  color: var(--chip-agenda-text);
+}
+
+.workspace-link-chip--agenda:hover {
+  background-color: var(--chip-agenda-hover-bg);
+}
+
+.workspace-link-chip--deleted {
+  background-color: var(--muted);
+  border: 1px dashed var(--border);
+  color: var(--subtle-foreground);
+  cursor: default;
+}
+
+.ProseMirror-selectednode .workspace-link-chip {
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Mind Map React Flow Theme Overrides (Zero blur/glassmorphism, zero heavy shadows) */
+.workspace-mindmap-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: var(--mindmap-edge);
+  --xy-edge-stroke-selected-default: var(--primary);
+  --xy-edge-stroke-width-default: 1.5;
+  --xy-connectionline-stroke-default: var(--primary);
+  --xy-connectionline-stroke-width-default: 1.5;
+  --xy-node-border-default: none;
+  --xy-node-boxshadow-hover-default: none;
+  --xy-node-boxshadow-selected-default: none;
+  background-color: transparent;
+  font-family: var(--font-sans);
+}
+
+.workspace-mindmap-flow .react-flow__node,
+.workspace-mindmap-flow .react-flow__node.selectable:focus,
+.workspace-mindmap-flow .react-flow__node.selectable:focus-visible,
+.workspace-mindmap-flow .react-flow__node.selected {
+  box-shadow: none;
+  outline: none;
+}
+
+.workspace-mindmap-flow .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--surface-elevated);
+  background-color: var(--muted-foreground);
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.workspace-mindmap-flow .react-flow__node:hover .react-flow__handle,
+.workspace-mindmap-flow .react-flow__node.selected .react-flow__handle {
+  opacity: 0.95;
+  background-color: var(--foreground);
+  border-color: var(--surface-elevated);
+}
+
+.workspace-mindmap-flow .react-flow__handle:hover,
+.workspace-mindmap-flow .react-flow__handle.connectingfrom,
+.workspace-mindmap-flow .react-flow__handle.connectingto {
+  opacity: 1;
+  background-color: var(--primary);
+  border-color: var(--surface-elevated);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.workspace-mindmap-flow .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+
+.workspace-mindmap-flow .react-flow__selection {
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  border: 1px solid var(--primary);
+}
+
+.workspace-mindmap-flow .react-flow__edge-text {
+  font-family: var(--font-sans);
+}
+
+/* Smooth 150ms UI Overlay & Surface Transitions (Zero backdrop-blur) */
+@keyframes ui-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ui-surface-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ui-surface-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.97); }
+}
+
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="alert-dialog-overlay"][data-state="open"] {
+  animation: ui-overlay-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="alert-dialog-overlay"][data-state="closed"] {
+  animation: ui-overlay-out 120ms ease-in;
+}
+
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="alert-dialog-content"][data-state="open"],
+[data-slot="popover-content"][data-state="open"],
+[data-slot="dropdown-menu-content"][data-state="open"],
+[data-slot="dropdown-menu-sub-content"][data-state="open"] {
+  animation: ui-surface-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"],
+[data-slot="popover-content"][data-state="closed"],
+[data-slot="dropdown-menu-content"][data-state="closed"],
+[data-slot="dropdown-menu-sub-content"][data-state="closed"] {
+  animation: ui-surface-out 120ms ease-in;
+}
+
+/* Zero-Blur GPU-Composited Organic Aurora Halos (Redmi Pad SE Safe) */
+@keyframes ambient-halo-orbit-1 {
+  0% {
+    transform: translate3d(-4%, -3%, 0) rotate(-22deg) scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: translate3d(9%, 7%, 0) rotate(-14deg) scaleX(1.1) scaleY(0.92);
+  }
+  100% {
+    transform: translate3d(-2%, 11%, 0) rotate(-28deg) scaleX(0.95) scaleY(1.08);
+  }
+}
+
+@keyframes ambient-halo-orbit-2 {
+  0% {
+    transform: translate3d(4%, 3%, 0) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: translate3d(-11%, -7%, 0) rotate(-9deg) scaleX(1.08) scaleY(0.94);
+  }
+  100% {
+    transform: translate3d(3%, -10%, 0) rotate(8deg) scaleX(0.93) scaleY(1.09);
+  }
+}
+
+@keyframes ambient-halo-orbit-3 {
+  0% {
+    transform: translate3d(-3%, 2%, 0) rotate(18deg) scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: translate3d(8%, -8%, 0) rotate(26deg) scaleX(1.12) scaleY(0.9);
+  }
+  100% {
+    transform: translate3d(-7%, 6%, 0) rotate(11deg) scaleX(0.94) scaleY(1.07);
+  }
+}
+
+@keyframes ambient-halo-orbit-4 {
+  0% {
+    transform: translate3d(2%, -2%, 0) rotate(-6deg) scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: translate3d(-9%, 8%, 0) rotate(10deg) scaleX(0.92) scaleY(1.12);
+  }
+  100% {
+    transform: translate3d(7%, 5%, 0) rotate(-14deg) scaleX(1.09) scaleY(0.94);
+  }
+}
+
+.ambient-halo-orb {
+  position: absolute;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* Layer 1 — Primary Diagonal Organic Aurora Ribbon */
+.ambient-halo-orb-1 {
+  width: 920px;
+  height: 440px;
+  top: -80px;
+  left: -120px;
+  border-radius: 64% 36% 48% 52% / 58% 42% 58% 42%;
+  transform: rotate(-22deg);
+  background: var(--halo-1);
+}
+
+/* Layer 2 — Secondary Asymmetric Warm/Accent Cloud */
+.ambient-halo-orb-2 {
+  width: 780px;
+  height: 560px;
+  right: -100px;
+  bottom: -110px;
+  border-radius: 42% 58% 65% 35% / 48% 38% 62% 52%;
+  background: var(--halo-2);
+}
+
+/* Layer 3 — Tertiary Sweeping Wave */
+.ambient-halo-orb-3 {
+  width: 860px;
+  height: 480px;
+  top: 26%;
+  left: 18%;
+  border-radius: 71% 29% 37% 63% / 44% 61% 39% 56%;
+  transform: rotate(18deg);
+  background: var(--halo-3);
+}
+
+/* Layer 4 — Atmospheric Accent Wisps */
+.ambient-halo-orb-4 {
+  width: 540px;
+  height: 380px;
+  top: 6%;
+  right: 16%;
+  border-radius: 38% 62% 51% 49% / 63% 35% 65% 37%;
+  background: var(--halo-4);
+}
+
+.ambient-halo-layer[data-halo-mode="animated"] .ambient-halo-orb {
+  will-change: transform;
+}
+
+.ambient-halo-layer[data-halo-mode="animated"] .ambient-halo-orb-1 {
+  animation: ambient-halo-orbit-1 16s ease-in-out infinite alternate;
+}
+
+.ambient-halo-layer[data-halo-mode="animated"] .ambient-halo-orb-2 {
+  animation: ambient-halo-orbit-2 19s ease-in-out infinite alternate;
+}
+
+.ambient-halo-layer[data-halo-mode="animated"] .ambient-halo-orb-3 {
+  animation: ambient-halo-orbit-3 14s ease-in-out infinite alternate;
+}
+
+.ambient-halo-layer[data-halo-mode="animated"] .ambient-halo-orb-4 {
+  animation: ambient-halo-orbit-4 22s ease-in-out infinite alternate;
+}
+
+.ambient-halo-layer[data-halo-mode="static"] .ambient-halo-orb {
+  animation: none;
+}
+
+.ambient-halo-layer[data-halo-paused="true"] .ambient-halo-orb {
+  animation-play-state: paused !important;
+}
+
+/* Unified Theme-Aware Animated Glow Language (GPU-Composited Opacity Only — Zero Blur) */
+.workspace-glow-row,
+.workspace-glow-pill {
+  position: relative;
+  isolation: isolate;
+}
+
+.workspace-glow-row::after,
+.workspace-glow-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: opacity;
+  opacity: 0;
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-glow-row::after {
+  box-shadow:
+    0 0 14px -1px rgba(var(--glow-rgb), 0.48),
+    inset 0 0 12px 0 rgba(var(--glow-rgb), 0.14),
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.72);
+}
+
+.workspace-glow-pill::after {
+  box-shadow:
+    0 0 16px 0px rgba(var(--glow-rgb), 0.58),
+    inset 0 0 10px 0 rgba(var(--glow-rgb), 0.18),
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.85);
+}
+
+.workspace-glow-row[data-active="true"]::after,
+.workspace-glow-pill[data-active="true"]::after {
+  opacity: 1;
+}
+
+:root[data-theme="parchment"] .workspace-glow-row::after {
+  box-shadow:
+    0 0 12px -1px rgba(var(--glow-rgb), 0.28),
+    inset 0 0 10px 0 rgba(var(--glow-rgb), 0.1),
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.52);
+}
+
+:root[data-theme="parchment"] .workspace-glow-pill::after {
+  box-shadow:
+    0 0 14px 0px rgba(var(--glow-rgb), 0.34),
+    inset 0 0 8px 0 rgba(var(--glow-rgb), 0.12),
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.62);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-halo-orb {
+    animation-play-state: paused !important;
+  }
+
+  .workspace-glow-row::after,
+  .workspace-glow-pill::after {
+    transition-duration: 0ms;
+  }
+}
+
+/* Global Search Bento Portal Dropdown & Highlight (Zero Blur, Full 9-Theme Readability) */
+.workspace-search-dropdown {
+  background:
+    linear-gradient(var(--bento-panel), var(--bento-panel)),
+    var(--popover);
+}
+
+.workspace-search-highlight {
+  background-color: var(--accent-soft);
+  color: var(--foreground);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
